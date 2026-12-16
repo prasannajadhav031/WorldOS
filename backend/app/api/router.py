@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.api.analytics import router as analytics_router
 from app.api.data_sources import router as data_sources_router
 from app.api.entities import router as entities_router
 from app.api.health import router as health_router
@@ -14,5 +15,6 @@ api_router.include_router(entities_router)
 api_router.include_router(variables_router)
 api_router.include_router(data_sources_router)
 api_router.include_router(observations_router)
+api_router.include_router(analytics_router)
 # Later-phase routers (dependencies, scenarios, models, analytics —
 # WORLDOS.md §2.6, Phases 6–8) are included here as they land.

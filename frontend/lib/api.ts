@@ -193,6 +193,65 @@ export const listEntityObservations = (entityId: string, signal?: AbortSignal) =
 export const listDataSources = (signal?: AbortSignal) =>
   getJson<DataSource[]>("/api/v1/data-sources", signal);
 
+// --- Analytics / World Intelligence (Phase 4) ------------------------------
+
+export interface GeographicRegion {
+  id: string;
+  region_code: string;
+  region_name: string;
+  region_type: string;
+  country_code: string | null;
+  parent_region_id: string | null;
+}
+
+export interface Indicator {
+  variable_id: string;
+  variable_code: string;
+  name: string;
+  unit: string;
+  value: number;
+  status: string;
+  observed_at: string;
+  region_id: string | null;
+  data_source: {
+    id: string;
+    provider_name: string;
+    dataset_name: string;
+    licence: string | null;
+  } | null;
+}
+
+export interface SeriesPoint {
+  observed_at: string;
+  value: number;
+  unit: string;
+  status: string;
+}
+
+export interface IndicatorSeries {
+  variable_id: string;
+  variable_code: string;
+  name: string;
+  unit: string | null;
+  points: SeriesPoint[];
+}
+
+export const listRegions = (signal?: AbortSignal) =>
+  getJson<GeographicRegion[]>("/api/v1/world/regions", signal);
+
+export const getRegionalIndicators = (regionId: string, signal?: AbortSignal) =>
+  getJson<Indicator[]>(`/api/v1/analytics/regions/${regionId}`, signal);
+
+export const getIndicatorSeries = (
+  regionId: string,
+  variableId: string,
+  signal?: AbortSignal,
+) =>
+  getJson<IndicatorSeries>(
+    `/api/v1/analytics/regions/${regionId}/variables/${variableId}/series`,
+    signal,
+  );
+
 /** Lon/lat pair for map rendering: GeoJSON Point coordinates win, else lat/lon fields. */
 export function entityCoordinates(entity: WorldEntity): [number, number] | null {
   const geometry = entity.geometry;

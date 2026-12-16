@@ -9,10 +9,11 @@ implementation plan, master agent instructions) lives in
 [`WORLDOS.md`](./WORLDOS.md). Agent guidance is in [`AGENTS.md`](./AGENTS.md);
 the TASK 01 foundation record is in [`docs/architecture.md`](./docs/architecture.md).
 
-**Status:** TASK 01 + TASK 02 + Phases 2–3 complete (foundation; ontology &
+**Status:** TASK 01 + TASK 02 + Phases 2–4 complete (foundation; ontology &
 entity registry; data registry/observations/PostGIS; frontend dashboard,
-interactive globe Explorer, search, inspector). Next: Phase 4 — World
-Intelligence (dataset selection/licensing, ingestion, indicators).
+globe Explorer, search, inspector; World Intelligence with licence-verified
+World Bank + Ember datasets ingested for India — see `docs/datasets.md`).
+Next: Phase 5 — initial domain simulation (Energy+Economy+Environment).
 Implemented incrementally per `WORLDOS.md`
 §6.2/§7.5 — most systems do not exist yet and nothing is presented as
 fabricated data.

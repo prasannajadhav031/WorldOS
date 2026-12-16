@@ -150,13 +150,46 @@ Verified: Vitest 9 + typecheck + lint + production build; backend 35 tests;
 Docker stack rebuild (frontend HTTP 200, API OK, no errors in logs). The
 WebGL map itself needs a browser and was not driven end-to-end (no E2E yet).
 
+## Phase 4 — World Intelligence (delivered)
+
+Per §6.2 Phase 4, scoped to the §1.8 MVP slice (India; Energy + Economy +
+Environment). Full catalogue/mappings/licence citations: `docs/datasets.md`.
+
+- **Dataset catalogue** (`backend/app/ingestion/catalogue.py`): two
+  licence-verified sources seeded as registry definitions (no data until
+  ingested) — World Bank WDI (CC BY 4.0, values `ESTIMATED`) and Ember
+  electricity generation via OWID (CC BY 4.0, values `OBSERVED`, TWh→GWh).
+  Two candidate WB indicators (`EN.ATM.CO2E.KT`, `EG.FIN.RNEW.ZS`) were
+  verified **deleted/invalid on the current API during live bring-up** and
+  are deliberately unmapped. CEA/fuel/weather/price/tax series are
+  documented-deferred (no verified machine-readable licence yet).
+- **Ingestion** (`connectors.py`, `services/ingestion_service.py`):
+  injectable fetchers (tests use fakes; live runs verified), nulls skipped
+  never zero-filled, idempotent dedupe by variable/source/region/timestamp,
+  job lifecycle + auto quality report per run, `last_ingested_at` stamping.
+  Trigger: `POST /data-sources/{id}/ingest` (502 with failed job recorded
+  on total connector failure).
+- **Indicator services** (`/analytics/global` = global-region only,
+  `/analytics/regions/{id}`, `.../variables/{id}/series`): latest value per
+  variable with unit/status/date/source (§4.7); India observations are
+  never presented as global values. `/analytics/dependency-impact` remains
+  Phase 6 (not implemented).
+- **Frontend** (`features/world-intelligence/`): regional filtering, sourced
+  indicator cards with status chips, dependency-free SVG history chart,
+  dataset catalogue panel; explicit empty states (no invented numbers).
+- **Live verification (Docker/PostGIS):** WDI ingested 302 observations
+  (6 variables), Ember 41 (electricity generation 1984–2025); re-runs are
+  fully duplicate-skipped. India analytics returns 7 indicators (GDP,
+  inflation, unemployment, population, forest, PM2.5, electricity
+  generation) with correct statuses/sources.
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).
 - Observations live in the primary (PostGIS) database; the TimescaleDB
   hypertable conversion is guarded in the migration and activates only
-  against a Timescale-backed database (see Phase 2 section). Actual dataset
-  ingestion pipelines are Phase 4 — registry records exist, no external
-  dataset is ingested or licensed yet (§1.8).
+  against a Timescale-backed database (see Phase 2 section). Phase 4
+  ingested World Bank WDI + Ember series for India; CEA/fuel/weather/price/
+  tax series remain deferred pending verified licensing (docs/datasets.md).
 - No datasets are selected/licensed yet (§1.8) — Phases 4–5 are blocked on
   that decision, not on code.

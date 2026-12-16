@@ -41,6 +41,12 @@ def get_variable(db: Session, variable_id: uuid.UUID) -> PhysicalVariable | None
     return db.get(PhysicalVariable, variable_id)
 
 
+def get_variable_by_code(db: Session, variable_code: str) -> PhysicalVariable | None:
+    return db.scalar(
+        select(PhysicalVariable).where(PhysicalVariable.variable_code == variable_code)
+    )
+
+
 def overview_counts(db: Session) -> dict[str, int]:
     """Live counts for GET /world/overview — always computed, never cached
     constants, so the overview can never present stale registry state."""

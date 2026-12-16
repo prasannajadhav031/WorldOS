@@ -24,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.enums import DataStatus
+from app.models.ontology import PhysicalVariable
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
 
@@ -141,6 +142,7 @@ class Observation(Base):
         String(32), default=DataStatus.OBSERVED.value, index=True
     )
 
+    variable: Mapped[PhysicalVariable] = relationship()
     data_source: Mapped[DataSource] = relationship()
     metadata_record: Mapped["ObservationMetadata | None"] = relationship(
         back_populates="observation", cascade="all, delete-orphan", uselist=False

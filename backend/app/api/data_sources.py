@@ -18,7 +18,10 @@ from app.schemas.data import (
     IngestionJobUpdate,
     ProvenanceOut,
 )
+from app.ingestion.catalogue import find_entry_for_source
+from app.ingestion.connectors import ConnectorError
 from app.services import data_service
+from app.services.ingestion_service import run_ingestion
 
 router = APIRouter(tags=["data-sources"])
 
@@ -61,6 +64,33 @@ def update_data_source(
 ) -> DataSourceOut:
     source = _get_source_or_404(db, source_id)
     return DataSourceOut.model_validate(data_service.update_data_source(db, source, payload))
+
+
+@router.post(
+    "/data-sources/{source_id}/ingest",
+    response_model=IngestionJobOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def ingest_data_source(
+    source_id: uuid.UUID, db: Session = Depends(get_db)
+) -> IngestionJobOut:
+    """Run the registered connector for this catalogue source (Phase 4).
+
+    Creates an ingestion job + quality report on every run; total connector
+    failure is recorded as a failed job and surfaced as 502.
+    """
+    source = _get_source_or_404(db, source_id)
+    entry = find_entry_for_source(source.provider_name, source.dataset_name)
+    if entry is None:
+        raise HTTPException(
+            status_code=422,
+            detail="no ingestion connector is registered for this data source",
+        )
+    try:
+        job = run_ingestion(db, source, entry)
+    except ConnectorError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return IngestionJobOut.model_validate(job)
 
 
 @router.get("/data-sources/{source_id}/provenance", response_model=ProvenanceOut)

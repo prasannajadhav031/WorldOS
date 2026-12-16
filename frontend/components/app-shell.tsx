@@ -6,6 +6,7 @@ import { DataSourcesPanel } from "@/components/data-sources-panel";
 import { EntityInspector } from "@/components/entity-inspector";
 import { GlobalSearch } from "@/components/global-search";
 import { SystemsBrowser } from "@/features/entity-registry/SystemsBrowser";
+import { WorldIntelligence } from "@/features/world-intelligence/WorldIntelligence";
 import { WorldExplorer } from "@/features/world-explorer/WorldExplorer";
 import { NAV_SECTIONS, useShellStore, type NavSection } from "@/stores/shell-store";
 
@@ -16,7 +17,6 @@ import { NAV_SECTIONS, useShellStore, type NavSection } from "@/stores/shell-sto
  * of presenting fake functionality (§4.12).
  */
 const PLACEHOLDER_PHASE: Partial<Record<NavSection, string>> = {
-  "World Intelligence": "Phase 4 — global indicators from ingested datasets, each with unit, date, coverage, OBSERVED/ESTIMATED status, and source (§4.7). No datasets are licensed yet (§1.8).",
   "Simulation Lab": "Phase 7 — alternative-reality workspace for isolated scenarios and interventions (§3.4 Screen 09).",
   Scenarios: "Phase 7 — scenario creation, interventions, and async runs (§2.6).",
   Timeline: "Phase 8 — baseline vs alternative timelines and playback (§3.4 Screen 12).",
@@ -69,6 +69,7 @@ export function AppShell() {
           {activeSection === "Overview" && <Dashboard />}
           {activeSection === "World Explorer" && <WorldExplorer />}
           {activeSection === "Systems" && <SystemsBrowser />}
+          {activeSection === "World Intelligence" && <WorldIntelligence />}
           {activeSection === "Data Sources" && <DataSourcesPanel />}
           {PLACEHOLDER_PHASE[activeSection] && (
             <div className="overflow-y-auto">

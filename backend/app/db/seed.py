@@ -13,6 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
+from app.ingestion.catalogue import CATALOGUE
+from app.models.data import DataSource
 from app.models.ontology import EntityType, PhysicalVariable, WorldLayer
 from app.models.registry import GeographicRegion
 
@@ -194,13 +196,55 @@ def seed_ontology(db: Session) -> None:
         select(GeographicRegion).where(GeographicRegion.region_code == "global")
     )
     if global_region is None:
+        global_region = GeographicRegion(
+            region_code="global",
+            region_name="Earth",
+            region_type="global",
+        )
+        db.add(global_region)
+        db.flush()
+
+    # India national region: the §1.8 MVP geographic scope. A container only —
+    # no values are attached to it by seeding.
+    india_region = db.scalar(
+        select(GeographicRegion).where(GeographicRegion.region_code == "IN")
+    )
+    if india_region is None:
         db.add(
             GeographicRegion(
-                region_code="global",
-                region_name="Earth",
-                region_type="global",
+                region_code="IN",
+                region_name="India",
+                region_type="national",
+                parent_region_id=global_region.id,
+                country_code="IN",
             )
         )
+
+    # Dataset catalogue sources (Phase 4): registry definitions with licence
+    # metadata only — no observations exist until an ingestion run (§1.8).
+    for entry in CATALOGUE.values():
+        exists = db.scalar(
+            select(DataSource).where(
+                DataSource.provider_name == entry.provider_name,
+                DataSource.dataset_name == entry.dataset_name,
+            )
+        )
+        if exists is None:
+            db.add(
+                DataSource(
+                    provider_name=entry.provider_name,
+                    dataset_name=entry.dataset_name,
+                    description=entry.description,
+                    source_url=entry.source_url,
+                    licence=entry.licence,
+                    commercial_usage_allowed=entry.commercial_usage_allowed,
+                    attribution_required=entry.attribution_required,
+                    update_frequency=entry.update_frequency,
+                    geographic_coverage=entry.geographic_coverage,
+                    temporal_coverage=entry.temporal_coverage,
+                    format=entry.format,
+                )
+            )
 
     db.commit()
     logger.info(
