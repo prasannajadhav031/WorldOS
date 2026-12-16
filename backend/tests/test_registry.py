@@ -36,6 +36,8 @@ def test_create_and_get_entity_defaults_to_unknown(api_client):
     body = created.json()
     assert body["data_status"] == "UNKNOWN"
     assert body["operational_status"] == "unknown"
+    assert body["entity_type_code"] == "power_plant"
+    assert body["layer_code"] == "09_energy_and_electricity_systems"
     assert body["attributes"] == {"fuel": "test-fixture"}
 
     fetched = api_client.get(f"/api/v1/entities/{body['id']}")

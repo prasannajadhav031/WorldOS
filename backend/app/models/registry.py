@@ -15,7 +15,7 @@ from sqlalchemy import (
 )
 from geoalchemy2 import Geometry
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
 from app.db.base import Base
@@ -115,6 +115,28 @@ class WorldEntity(Base):
     confidence_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     uncertainty_metadata: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     attributes: Mapped[dict] = mapped_column(JSONType, default=dict)
+    entity_type: Mapped["EntityType"] = relationship("EntityType", lazy="selectin")
+
+    # Denormalized read helpers for API responses (type + home layer).
+    @property
+    def entity_type_code(self) -> str | None:
+        return self.entity_type.type_code if self.entity_type else None
+
+    @property
+    def entity_type_name(self) -> str | None:
+        return self.entity_type.type_name if self.entity_type else None
+
+    @property
+    def layer_id(self):
+        return self.entity_type.layer_id if self.entity_type else None
+
+    @property
+    def layer_code(self) -> str | None:
+        return self.entity_type.layer.layer_code if self.entity_type and self.entity_type.layer else None
+
+    @property
+    def layer_name(self) -> str | None:
+        return self.entity_type.layer.layer_name if self.entity_type and self.entity_type.layer else None
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )

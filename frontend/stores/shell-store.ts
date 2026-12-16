@@ -18,10 +18,22 @@ export type NavSection = (typeof NAV_SECTIONS)[number];
 
 interface ShellState {
   activeSection: NavSection;
+  selectedLayerId: string | null;
+  selectedEntityId: string | null;
   setActiveSection: (section: NavSection) => void;
+  setSelectedLayerId: (layerId: string | null) => void;
+  setSelectedEntityId: (entityId: string | null) => void;
+  /** Select an entity and jump to the World Explorer inspector context. */
+  inspectEntity: (entityId: string) => void;
 }
 
 export const useShellStore = create<ShellState>((set) => ({
   activeSection: "Overview",
+  selectedLayerId: null,
+  selectedEntityId: null,
   setActiveSection: (section) => set({ activeSection: section }),
+  setSelectedLayerId: (layerId) => set({ selectedLayerId: layerId }),
+  setSelectedEntityId: (entityId) => set({ selectedEntityId: entityId }),
+  inspectEntity: (entityId) =>
+    set({ selectedEntityId: entityId, activeSection: "World Explorer" }),
 }));

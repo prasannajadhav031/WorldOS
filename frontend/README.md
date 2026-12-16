@@ -1,10 +1,12 @@
 # WORLDOS Frontend
 
-Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 app shell
-(WORLDOS.md §3/§4), currently at TASK 01 foundation: §4.5 layout shell,
-§3.2 navigation, live backend health panel. Feature areas in `features/`
-arrive in their implementation phases — see the root `README.md` and
-`../docs/architecture.md`.
+Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 frontend
+(WORLDOS.md §3/§4). Phase 3 delivered: §4.5 shell with global search,
+dashboard (§3.4 Screen 04), MapLibre globe World Explorer (Screen 05,
+clustered LOD), Systems browser (Screen 07), entity inspector (Screen 08),
+and data-sources panel (Screen 14) — all live from the backend. Remaining
+sections are honest phase placeholders until their phase lands — see the
+root `README.md` and `../docs/architecture.md`.
 
 ## Commands
 

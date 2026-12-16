@@ -3,6 +3,8 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 
 import { Providers } from "@/components/providers";
 
+import "maplibre-gl/dist/maplibre-gl.css";
+
 import "./globals.css";
 
 // WORLDOS.md §4.4: Inter for UI text, JetBrains Mono for technical values/IDs.

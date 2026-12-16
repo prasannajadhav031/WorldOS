@@ -1,24 +1,26 @@
 "use client";
 
 import { BackendStatus } from "@/components/backend-status";
+import { Dashboard } from "@/components/dashboard";
+import { DataSourcesPanel } from "@/components/data-sources-panel";
+import { EntityInspector } from "@/components/entity-inspector";
+import { GlobalSearch } from "@/components/global-search";
+import { SystemsBrowser } from "@/features/entity-registry/SystemsBrowser";
+import { WorldExplorer } from "@/features/world-explorer/WorldExplorer";
 import { NAV_SECTIONS, useShellStore, type NavSection } from "@/stores/shell-store";
 
 /**
- * App shell per WORLDOS.md §4.5: top bar, left sidebar navigation (§3.2),
- * center workspace, right inspector. Sections beyond Overview are honest
- * placeholders naming the phase that delivers them — no fake functionality
- * (§4.12: every interactive element must have a functional purpose).
+ * App shell (WORLDOS.md §4.5): top bar (branding + global search), left
+ * sidebar navigation (§3.2), center workspace, right inspector (§3.4
+ * Screen 08). Sections whose phase has not arrived say so honestly instead
+ * of presenting fake functionality (§4.12).
  */
-const SECTION_PHASE: Record<NavSection, string> = {
-  Overview: "TASK 01 foundation — repository, API health, and this shell.",
-  "World Explorer": "Phase 3 — interactive globe (CesiumJS, LOD/clustering per §4.6).",
-  "World Intelligence": "Phase 4 — indicators with provenance and OBSERVED/ESTIMATED labels.",
-  Systems: "Phase 1 — the twelve world layers, entities, and variables (TASK 02).",
-  "Simulation Lab": "Phase 7 — alternative-reality workspace over isolated scenarios.",
-  Scenarios: "Phase 7 — scenario creation, interventions, async runs (§2.6).",
-  Timeline: "Phase 8 — baseline vs alternative timelines and playback.",
-  Research: "Phase 8/9 — experiments, model registry, validation reports.",
-  "Data Sources": "Phase 2/4 — dataset catalogue with licence and quality metadata.",
+const PLACEHOLDER_PHASE: Partial<Record<NavSection, string>> = {
+  "World Intelligence": "Phase 4 — global indicators from ingested datasets, each with unit, date, coverage, OBSERVED/ESTIMATED status, and source (§4.7). No datasets are licensed yet (§1.8).",
+  "Simulation Lab": "Phase 7 — alternative-reality workspace for isolated scenarios and interventions (§3.4 Screen 09).",
+  Scenarios: "Phase 7 — scenario creation, interventions, and async runs (§2.6).",
+  Timeline: "Phase 8 — baseline vs alternative timelines and playback (§3.4 Screen 12).",
+  Research: "Phase 8/9 — experiments, model registry, validation reports (§3.4 Screen 13).",
   Settings: "Later phase — profile, workspaces, and access permissions (§3.4 Screen 15).",
 };
 
@@ -27,19 +29,22 @@ export function AppShell() {
   const setActiveSection = useShellStore((state) => state.setActiveSection);
 
   return (
-    <div className="flex min-h-screen flex-col bg-deep-space text-text-primary">
-      <header className="flex items-center justify-between border-b border-border bg-midnight px-4 py-3">
-        <p className="text-sm font-semibold tracking-[0.2em]">
+    <div className="flex h-screen flex-col bg-deep-space text-text-primary">
+      <header className="flex items-center gap-4 border-b border-border bg-midnight px-4 py-3">
+        <p className="shrink-0 text-sm font-semibold tracking-[0.2em]">
           WORLDOS
-          <span className="ml-3 font-mono text-xs font-normal text-text-secondary">
-            global digital twin · TASK 01 foundation
+          <span className="ml-3 hidden font-mono text-xs font-normal text-text-secondary lg:inline">
+            global digital twin · Phase 3 frontend
           </span>
         </p>
-        <p className="font-mono text-xs text-cyan-accent">Baseline world</p>
+        <GlobalSearch />
+        <p className="ml-auto hidden shrink-0 font-mono text-xs text-cyan-accent md:block">
+          Baseline world
+        </p>
       </header>
 
-      <div className="flex flex-1">
-        <nav aria-label="Primary" className="w-56 shrink-0 border-r border-border bg-midnight p-3">
+      <div className="flex min-h-0 flex-1">
+        <nav aria-label="Primary" className="w-56 shrink-0 overflow-y-auto border-r border-border bg-midnight p-3">
           <ul className="space-y-1">
             {NAV_SECTIONS.map((section) => (
               <li key={section}>
@@ -60,42 +65,30 @@ export function AppShell() {
           </ul>
         </nav>
 
-        <main className="flex-1 p-6">
-          <h1 className="text-xl font-semibold">{activeSection}</h1>
-          <p className="mt-2 max-w-prose text-sm text-text-secondary">
-            {SECTION_PHASE[activeSection]}
-          </p>
-          {activeSection === "Overview" && (
-            <div className="mt-6 grid max-w-4xl gap-4 md:grid-cols-2">
-              <section className="rounded-md border border-border bg-panel p-4">
-                <h2 className="text-sm font-semibold tracking-wide">What is built (TASK 01)</h2>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-text-secondary">
-                  <li>Repository layout (§6.3) with frontend/backend/simulation/data</li>
-                  <li>FastAPI backend with <span className="font-mono text-xs">GET /api/v1/health</span></li>
-                  <li>PostgreSQL/PostGIS + TimescaleDB + Redis via Docker Compose</li>
-                  <li>Alembic migrations wired (tables arrive in TASK 02)</li>
-                  <li>Automated tests: pytest (backend) + Vitest (frontend)</li>
-                </ul>
-              </section>
-              <section className="rounded-md border border-border bg-panel p-4">
-                <h2 className="text-sm font-semibold tracking-wide">Next</h2>
-                <p className="mt-2 text-sm text-text-secondary">
-                  TASK 02 — world ontology and entity registry: twelve layers, entity
-                  types, variables, data-status classifications, and registry APIs (§7.5).
-                </p>
-              </section>
+        <main className="flex min-w-0 flex-1 flex-col p-4">
+          {activeSection === "Overview" && <Dashboard />}
+          {activeSection === "World Explorer" && <WorldExplorer />}
+          {activeSection === "Systems" && <SystemsBrowser />}
+          {activeSection === "Data Sources" && <DataSourcesPanel />}
+          {PLACEHOLDER_PHASE[activeSection] && (
+            <div className="overflow-y-auto">
+              <h1 className="text-xl font-semibold">{activeSection}</h1>
+              <p className="mt-2 max-w-prose text-sm text-text-secondary">
+                {PLACEHOLDER_PHASE[activeSection]}
+              </p>
             </div>
           )}
         </main>
 
-        <aside className="w-80 shrink-0 space-y-4 border-l border-border bg-midnight p-4">
+        <aside className="w-80 shrink-0 space-y-4 overflow-y-auto border-l border-border bg-midnight p-4">
+          <EntityInspector />
           <BackendStatus />
           <section className="rounded-md border border-border bg-panel p-4">
             <h2 className="text-sm font-semibold tracking-wide">Data integrity</h2>
             <p className="mt-2 text-sm text-text-secondary">
-              Every world value will carry OBSERVED / ESTIMATED / SIMULATED / UNKNOWN
-              status with unit, timestamp, coverage, and source (§4.10). Simulated
-              results are never presented as observations.
+              Every world value carries OBSERVED / ESTIMATED / SIMULATED /
+              UNKNOWN status with unit, timestamp, coverage, and source
+              (§4.10). Simulated results are never presented as observations.
             </p>
           </section>
         </aside>

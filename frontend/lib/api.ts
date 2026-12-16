@@ -1,5 +1,5 @@
 /**
- * API client configuration (WORLDOS.md §2.6: REST under /api/v1).
+ * API client (WORLDOS.md §2.6: REST under /api/v1).
  * The frontend is never the source of truth for world data (§2.1) — all
  * world/simulation state is fetched from the backend through this base URL.
  */
@@ -8,6 +8,17 @@ export const API_BASE_URL: string =
 
 export function buildHealthUrl(baseUrl: string = API_BASE_URL): string {
   return `${baseUrl.replace(/\/+$/, "")}/api/v1/health`;
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE_URL.replace(/\/+$/, "")}${path}`, {
+    signal,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed: HTTP ${response.status} (${path})`);
+  }
+  return (await response.json()) as T;
 }
 
 export interface HealthResponse {
@@ -23,4 +34,179 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
     throw new Error(`Health check failed: HTTP ${response.status}`);
   }
   return (await response.json()) as HealthResponse;
+}
+
+// --- Ontology / registry types (backend §5.4-5.6) ------------------------
+
+export interface WorldLayer {
+  id: string;
+  layer_code: string;
+  layer_name: string;
+  description: string | null;
+  status: string;
+}
+
+export interface EntityType {
+  id: string;
+  layer_id: string;
+  type_code: string;
+  type_name: string;
+  description: string | null;
+}
+
+export interface PhysicalVariable {
+  id: string;
+  variable_code: string;
+  name: string;
+  unit: string | null;
+  data_type: string;
+  layer_id: string | null;
+}
+
+export interface LayerDetail extends WorldLayer {
+  entity_types: EntityType[];
+  variables: PhysicalVariable[];
+}
+
+export interface WorldOverview {
+  layers: number;
+  entity_types: number;
+  variables: number;
+  geographic_regions: number;
+  world_entities: number;
+}
+
+export type GeoJsonGeometry = {
+  type: string;
+  coordinates?: unknown;
+};
+
+export interface WorldEntity {
+  id: string;
+  entity_name: string;
+  entity_type_id: string;
+  entity_type_code: string | null;
+  entity_type_name: string | null;
+  layer_id: string | null;
+  layer_code: string | null;
+  layer_name: string | null;
+  external_id: string | null;
+  description: string | null;
+  country_code: string | null;
+  administrative_region: string | null;
+  geometry: GeoJsonGeometry | null;
+  latitude: number | null;
+  longitude: number | null;
+  operational_status: string;
+  installation_date: string | null;
+  last_observed_at: string | null;
+  data_status: string;
+  confidence_score: number | null;
+  uncertainty_metadata: Record<string, unknown> | null;
+  attributes: Record<string, unknown>;
+}
+
+export interface ObservationMetadata {
+  measurement_method: string | null;
+  spatial_resolution: string | null;
+  temporal_resolution: string | null;
+  processing_method: string | null;
+}
+
+export interface Observation {
+  id: string;
+  variable_id: string;
+  entity_id: string | null;
+  region_id: string | null;
+  value: number;
+  unit: string;
+  observed_at: string;
+  status: string;
+  quality_flag: string;
+  confidence_score: number | null;
+  data_source: {
+    id: string;
+    provider_name: string;
+    dataset_name: string;
+    licence: string | null;
+  } | null;
+  metadata: ObservationMetadata | null;
+}
+
+export interface DataSource {
+  id: string;
+  provider_name: string;
+  dataset_name: string;
+  licence: string | null;
+  format: string | null;
+  geographic_coverage: string | null;
+  temporal_coverage: string | null;
+  last_ingested_at: string | null;
+}
+
+// --- Queries --------------------------------------------------------------
+
+export const getOverview = (signal?: AbortSignal) =>
+  getJson<WorldOverview>("/api/v1/world/overview", signal);
+
+export const getLayers = (signal?: AbortSignal) =>
+  getJson<WorldLayer[]>("/api/v1/world/layers", signal);
+
+export const getLayerDetail = (layerId: string, signal?: AbortSignal) =>
+  getJson<LayerDetail>(`/api/v1/world/layers/${layerId}`, signal);
+
+export interface EntityListParams {
+  q?: string;
+  countryCode?: string;
+  entityTypeId?: string;
+  dataStatus?: string;
+  bbox?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function buildEntitiesQuery(params: EntityListParams): string {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.countryCode) search.set("country_code", params.countryCode);
+  if (params.entityTypeId) search.set("entity_type_id", params.entityTypeId);
+  if (params.dataStatus) search.set("data_status", params.dataStatus);
+  if (params.bbox) search.set("bbox", params.bbox);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+export const listEntities = (params: EntityListParams = {}, signal?: AbortSignal) =>
+  getJson<WorldEntity[]>(`/api/v1/entities${buildEntitiesQuery(params)}`, signal);
+
+export const getEntity = (entityId: string, signal?: AbortSignal) =>
+  getJson<WorldEntity>(`/api/v1/entities/${entityId}`, signal);
+
+export const listEntityObservations = (entityId: string, signal?: AbortSignal) =>
+  getJson<Observation[]>(
+    `/api/v1/observations?entity_id=${encodeURIComponent(entityId)}&limit=10`,
+    signal,
+  );
+
+export const listDataSources = (signal?: AbortSignal) =>
+  getJson<DataSource[]>("/api/v1/data-sources", signal);
+
+/** Lon/lat pair for map rendering: GeoJSON Point coordinates win, else lat/lon fields. */
+export function entityCoordinates(entity: WorldEntity): [number, number] | null {
+  const geometry = entity.geometry;
+  if (
+    geometry?.type === "Point" &&
+    Array.isArray(geometry.coordinates) &&
+    geometry.coordinates.length >= 2 &&
+    typeof geometry.coordinates[0] === "number" &&
+    typeof geometry.coordinates[1] === "number"
+  ) {
+    return [geometry.coordinates[0], geometry.coordinates[1]];
+  }
+  if (entity.longitude !== null && entity.latitude !== null) {
+    return [entity.longitude, entity.latitude];
+  }
+  return null;
 }

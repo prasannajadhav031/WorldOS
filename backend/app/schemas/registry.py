@@ -88,6 +88,11 @@ class WorldEntityOut(BaseModel):
     id: uuid.UUID
     external_id: str | None
     entity_type_id: uuid.UUID
+    entity_type_code: str | None = None
+    entity_type_name: str | None = None
+    layer_id: uuid.UUID | None = None
+    layer_code: str | None = None
+    layer_name: str | None = None
     entity_name: str
     description: str | None
     country_code: str | None

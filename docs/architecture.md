@@ -111,6 +111,45 @@ Verified: 35 backend tests (SQLite), migration upgrade/downgrade cycle, and
 the full Docker stack on PostGIS (source + observation + history +
 provenance + PostGIS bbox round-trip).
 
+## Phase 3 — Frontend Foundation (delivered)
+
+Per §6.2 Phase 3, over the TASK 01 shell:
+
+- **Interactive Earth** (`components/world-map.tsx`): MapLibre GL 6 with
+  globe projection (`setProjection({type: "globe"})`, mercator fallback),
+  tokenless OpenStreetMap raster tiles (@attribution shown), NavigationControl.
+  **Engine decision:** §2.2 lists CesiumJS/Three.js/MapLibre/Deck.gl without
+  assigned roles and §4.6 allows "CesiumJS or equivalent" — MapLibre was
+  chosen for Phase 3 because it needs no Cesium asset pipeline or Ion token
+  and its GeoJSON clustering directly implements §4.6 level-of-detail
+  (clusters expand on zoom; never all points). Cesium can replace the viewer
+  behind the same component props in a later phase.
+- **World Explorer** (§3.4 Screen 05, `features/world-explorer/`): layer
+  selector with live per-layer entity counts, entity list (capped at 1000
+  with an explicit truncation note), plotted-vs-listed counts, no-coordinate
+  entities listed but not plotted.
+- **Dashboard** (§3.4 Screen 04, `components/dashboard.tsx`): live registry
+  counts from `/world/overview` — explicitly labelled registry state, not
+  world statistics (indicators are Phase 4); 12 layer shortcuts into Explorer;
+  recent entities.
+- **Systems** (§3.4 Screen 07, `features/entity-registry/`): twelve layers
+  with entity types, core variables, and registered entities from the API.
+- **Global search** (§4.5 top bar, `components/global-search.tsx`): backend
+  `q` search (≥2 chars) with explicit empty/error states; selecting a result
+  opens the inspector in Explorer.
+- **Entity inspector** (§3.4 Screen 08, `components/entity-inspector.tsx`):
+  full registry record, data-status labelling, attributes, and recent
+  observations with source provenance; explicit empty states throughout.
+- **Data Sources** (§3.4 Screen 14): live Phase 2 registry list with licence
+  and last-ingested freshness. Remaining sections (Intelligence, Simulation
+  Lab, Scenarios, Timeline, Research, Settings) are honest phase placeholders.
+- **Backend tweak:** entity responses now include `entity_type_code/name`
+  and `layer_id/code/name` (eager-loaded relationships) for the UI.
+
+Verified: Vitest 9 + typecheck + lint + production build; backend 35 tests;
+Docker stack rebuild (frontend HTTP 200, API OK, no errors in logs). The
+WebGL map itself needs a browser and was not driven end-to-end (no E2E yet).
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).
