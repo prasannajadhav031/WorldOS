@@ -17,6 +17,8 @@ def _wb_fake_fetch(url: str):
         "SL.UEM.TOTL.ZS": 5.0,
         "AG.LND.FRST.ZS": 24.0,
         "EN.ATM.PM25.MC.M3": 54.0,
+        "SP.URB.TOTL.IN.ZS": 35.0,
+        "EN.POP.DNST": 470.0,
     }
     return [
         {"page": 1},
@@ -42,8 +44,8 @@ def _owid_fake_fetch(url: str):
 def _seed_series(db_session_factory):
     with db_session_factory() as db:
         for code, kwargs in [
-            ("world_bank_wdi_india", {"fetch_json": _wb_fake_fetch}),
-            ("owid_ember_electricity_india", {"fetch_text": _owid_fake_fetch}),
+            ("world_bank_wdi_in", {"fetch_json": _wb_fake_fetch}),
+            ("owid_ember_electricity_in", {"fetch_text": _owid_fake_fetch}),
         ]:
             entry = CATALOGUE[code]
             source = data_repo.get_data_source_by_provider_dataset(

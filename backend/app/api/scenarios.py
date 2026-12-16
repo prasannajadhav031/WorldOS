@@ -122,7 +122,14 @@ def run_scenario(
             status_code=409, detail="scenario already has a run in progress"
         )
     run = scenario_service.queue_run(db, scenario)
-    background_tasks.add_task(scenario_service.run_in_background, scenario.id, run.id)
+    from app.core.config import get_settings
+
+    if get_settings().execution_backend == "celery":
+        from app.tasks.celery_app import execute_scenario_task
+
+        execute_scenario_task.delay(str(scenario.id), str(run.id))
+    else:
+        background_tasks.add_task(scenario_service.run_in_background, scenario.id, run.id)
     return ScenarioRunOut(scenario_id=scenario.id, run_id=run.id, status=run.execution_status)
 
 

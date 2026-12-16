@@ -357,18 +357,35 @@ def execute_run(db: Session, scenario: Scenario, run: SimulationRun) -> Simulati
         raise
 
 
-def run_in_background(scenario_id, run_id) -> None:
-    """Background-task entry point: own session, failures logged not raised."""
+def _run_with_own_session(scenario_id, run_id) -> None:
+    """Shared executor for both execution modes (in-process background task
+    and Celery worker): opens its own session via this module's SessionLocal,
+    converts broker string IDs to UUIDs, failures logged not raised."""
+    import uuid as _uuid
+
+    scenario_uuid = scenario_id if isinstance(scenario_id, _uuid.UUID) else _uuid.UUID(str(scenario_id))
+    run_uuid = run_id if isinstance(run_id, _uuid.UUID) else _uuid.UUID(str(run_id))
     with SessionLocal() as db:
-        scenario = scenario_repo.get_scenario(db, scenario_id)
-        run = db.get(SimulationRun, run_id)
+        scenario = scenario_repo.get_scenario(db, scenario_uuid)
+        run = db.get(SimulationRun, run_uuid)
         if scenario is None or run is None:
-            logger.error("background run missing scenario/run", extra={"scenario_id": str(scenario_id), "run_id": str(run_id)})
+            logger.error(
+                "background run missing scenario/run",
+                extra={"scenario_id": str(scenario_id), "run_id": str(run_id)},
+            )
             return
         try:
             execute_run(db, scenario, run)
         except Exception:
-            logger.exception("scenario execution failed", extra={"scenario_id": str(scenario_id), "run_id": str(run_id)})
+            logger.exception(
+                "scenario execution failed",
+                extra={"scenario_id": str(scenario_id), "run_id": str(run_id)},
+            )
+
+
+def run_in_background(scenario_id, run_id) -> None:
+    """FastAPI BackgroundTasks entry point (default execution backend)."""
+    _run_with_own_session(scenario_id, run_id)
 
 
 # --- Results / compare --------------------------------------------------------

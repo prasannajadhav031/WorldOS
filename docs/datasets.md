@@ -37,6 +37,19 @@ licence on every indicator/series.
 - **Status assigned:** `OBSERVED` (Ember compiles from official/national energy statistics — reliable reports per §5.13; the processing is recorded in observation metadata).
 - **Mapping:** `Total electricity` (TWh per OWID metadata) ×1000 → `electricity_generation_gwh` (GWh), annual, region `IN`.
 
+### Phase 10 expansion (same licences, more coverage)
+
+- WDI catalogue generalized to **IN, US, CN, BR, DE, JP** (regions seeded as
+  containers; per-country ingestion via the same connector with the country
+  parameter). Two mappings added: `SP.URB.TOTL.IN.ZS` →
+  `urban_population_percent`, `EN.POP.DNST` → `population_density_per_km2`
+  (both verified live). Live US ingestion: 431 observations, 8 indicators.
+- Ember electricity generation generalized to **US and CN** in addition
+  to India (same Grapher CSV, country filter per entry).
+- Attempted and rejected: OWID electricity-CO₂ Grapher slugs
+  (`co2-emissions-from-electricity`, `electricity-co2-emissions`, etc. all
+  404 on 2026-12-16 — no verified series, not registered).
+
 ## Ingestion behaviour (all sources)
 
 `POST /data-sources/{id}/ingest` runs the entry's connector synchronously

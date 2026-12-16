@@ -38,7 +38,12 @@ class DataSource(Base):
 
     __tablename__ = "data_sources"
     __table_args__ = (
-        UniqueConstraint("provider_name", "dataset_name", name="uq_data_sources_provider_dataset"),
+        UniqueConstraint(
+            "provider_name",
+            "dataset_name",
+            "geographic_coverage",
+            name="uq_data_sources_provider_dataset_coverage",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

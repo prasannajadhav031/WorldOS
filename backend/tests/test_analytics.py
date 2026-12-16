@@ -17,6 +17,8 @@ def _wb_fake_fetch(url: str):
         "AG.LND.FRST.ZS": 24.0,
         "EN.ATM.CO2E.KT": 3000000,
         "EN.ATM.PM25.MC.M3": 54.4,
+        "SP.URB.TOTL.IN.ZS": 35.0,
+        "EN.POP.DNST": 470.0,
         "EG.FIN.RNEW.ZS": 12.5,
     }
     return [
@@ -33,7 +35,7 @@ def _wb_fake_fetch(url: str):
 
 
 def _ingest_wb(db_session_factory):
-    entry = CATALOGUE["world_bank_wdi_india"]
+    entry = CATALOGUE["world_bank_wdi_in"]
     with db_session_factory() as db:
         source = data_repo.get_data_source_by_provider_dataset(
             db, entry.provider_name, entry.dataset_name

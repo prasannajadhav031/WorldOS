@@ -312,6 +312,74 @@ Per §6.2 Phase 8:
   6 impacted variables, 3 explanation chains for demand, 11-year
   uncertainty band (11 sweep runs), report/CSV downloads served correctly.
 
+## Phase 9 — Validation and Reliability (delivered)
+
+Per §6.2 Phase 9:
+
+- **Historical backtesting**: `POST /models/{id}/backtest` — genuine
+  holdout (base year = holdout start; later years are driver-conditioned
+  projections vs observed outcomes) alongside in-sample fit, persisted as
+  `kind=backtest` runs and merged into version validation metrics.
+  Live demand model: in-sample MAPE 17.84% (n=41) vs holdout MAPE 6.66%
+  (n=10, bias +6.66% — systematic overprediction, reported as-is).
+- **Calibration**: coordinate grid search (`simulation/validation/`)
+  minimizing in-sample MAPE; mints a **new model version** with calibrated
+  parameters + calibration metadata (prior version untouched). Live demand
+  calibration: MAPE 17.84% → 13.25% (gdp_elasticity 0.8→0.72,
+  population_elasticity 0.5→0.625). Emissions calibration refuses (422) —
+  no observed comparator exists to calibrate against.
+- **Sensitivity analysis**: `POST /models/{id}/sensitivity` — ±20%
+  one-at-a-time tornado table at the horizon year.
+- **Reproducibility**: `POST /models/{id}/reproducibility` — double-run
+  bit-equality check + canonical input hash.
+- **Reliability reports** (`GET /validation/*` + Research Center):
+  data-quality (11 checks: duplicates, future-dated, unobserved variables,
+  stale/never-ingested sources, coordinate coverage, uncalibrated
+  versions/dependencies — live: 7 pass / 4 warn), performance smoke timings
+  (median-of-5 vs §2.7-style thresholds — live: 2.6–12 ms, pass; medians,
+  not p95), and security posture (**FAIL overall**: authentication/RBAC
+  and rate limiting are not implemented — surfaced honestly with a
+  remediation recommendation; observation immutability and input
+  validation pass).
+- **Research Center UI**: model performance dashboard (latest fit evidence
+  per model), backtest/calibrate/sensitivity/reproducibility actions with
+  results, and the three reliability report panels.
+
+## Phase 10 — Global Expansion (delivered)
+
+Per §6.2 Phase 10, within licence-verified bounds (see `docs/datasets.md`):
+
+- **Geographic expansion**: national regions US/CN/BR/DE/JP seeded as
+  containers; the World Bank catalogue generalized to 6 countries and
+  Ember electricity generation to US/CN (9 catalogue entries total).
+  Per-country ingestion is connector-identical (country parameter), with
+  the `data_sources` unique constraint widened to
+  (provider, dataset, geographic_coverage) — migration `6ca351e1fb77`
+  (batch mode on SQLite). Live check: US WDI ingestion = 431 observations,
+  8 indicators incl. new urban-share and population-density mappings.
+- **Additional domain models**: population trend projection and GDP trend
+  projection (`simulation/models/population|economy`), registry-seeded,
+  dispatch-wired, calibratable (growth_rate), with holdout-leakage
+  warnings when growth is series-derived. The orchestrator baseline is
+  unchanged (these are standalone registry models like supply).
+- **Distributed computation**: optional Celery execution path —
+  `WORLDOS_EXECUTION_BACKEND=celery` + compose profile `celery` (worker
+  service, Redis broker) executing the same tested code path as the
+  in-process background mode via one shared own-session executor.
+  Live-verified: worker received and completed a tax-cut scenario run
+  (checkpoint `completed-year-2030`). Default remains `background`.
+- **Not expanded (documented, not faked)**: entity-level infrastructure
+  inventories (no verified open entity dataset integrated — registry CRUD
+  is ready), Ember electricity-CO₂ (no verified Grapher slug found),
+  CEA/fuel/weather/price/tax series (licence/machine-access unverified),
+  and layers 01/03/04/07/08/10/12 remain defined-but-unpopulated.
+
+All ten implementation phases of WORLDOS.md §6.2 are now delivered at
+least at foundation/vertical-slice level. The standing gaps are the
+honest ones: no authentication/RBAC/rate-limiting (security report FAIL),
+uncalibrated v1 parameters, single-region scenario execution, and the
+deferred datasets above.
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).

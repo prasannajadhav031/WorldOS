@@ -46,6 +46,7 @@ services:
       WORLDOS_LOG_LEVEL: ${WORLDOS_LOG_LEVEL:-INFO}
       WORLDOS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-worldos}:${POSTGRES_PASSWORD:-worldos_dev_password}@postgis:5432/${POSTGRES_DB:-worldos}
       WORLDOS_REDIS_URL: redis://redis:6379/0
+      WORLDOS_EXECUTION_BACKEND: ${WORLDOS_EXECUTION_BACKEND:-background}
     # Apply migrations before serving so a fresh volume is usable immediately.
     command: sh -c "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
@@ -55,6 +56,27 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+
+  # Distributed scenario execution (Phase 10, optional):
+  #   WORLDOS_EXECUTION_BACKEND=celery docker compose --profile celery up --build
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "--loglevel=INFO"]
+    environment:
+      WORLDOS_ENVIRONMENT: ${WORLDOS_ENVIRONMENT:-development}
+      WORLDOS_LOG_LEVEL: ${WORLDOS_LOG_LEVEL:-INFO}
+      WORLDOS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-worldos}:${POSTGRES_PASSWORD:-worldos_dev_password}@postgis:5432/${POSTGRES_DB:-worldos}
+      WORLDOS_REDIS_URL: redis://redis:6379/0
+      WORLDOS_EXECUTION_BACKEND: celery
+    depends_on:
+      postgis:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    profiles:
+      - celery
 
   frontend:
     build:

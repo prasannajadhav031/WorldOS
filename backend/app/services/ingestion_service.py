@@ -73,7 +73,9 @@ def _fetch_normalized(
         fetcher = fetch_json or default_fetch_json
         for indicator_id in WORLD_BANK_INDICATORS:
             try:
-                observations.extend(fetch_world_bank_series(fetcher, indicator_id))
+                observations.extend(
+                    fetch_world_bank_series(fetcher, indicator_id, country=entry.country_code)
+                )
             except ConnectorError as exc:
                 errors.append({"external_id": indicator_id, "reason": str(exc)})
         if not observations and errors:
@@ -82,7 +84,12 @@ def _fetch_normalized(
             ) from None
         return observations, errors
     if entry.connector == "owid_ember":
-        return fetch_owid_electricity_series(fetch_text or default_fetch_text), errors
+        return (
+            fetch_owid_electricity_series(
+                fetch_text or default_fetch_text, country_code=entry.country_code
+            ),
+            errors,
+        )
     raise ConnectorError(f"no connector registered for catalogue entry {entry.code}")
 
 

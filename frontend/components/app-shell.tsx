@@ -7,6 +7,7 @@ import { EntityInspector } from "@/components/entity-inspector";
 import { GlobalSearch } from "@/components/global-search";
 import { SystemsBrowser } from "@/features/entity-registry/SystemsBrowser";
 import { SimulationLab } from "@/features/simulation-lab/SimulationLab";
+import { ResearchCenter } from "@/features/research/ResearchCenter";
 import { TimelineView } from "@/features/timeline/TimelineView";
 import { WorldIntelligence } from "@/features/world-intelligence/WorldIntelligence";
 import { WorldExplorer } from "@/features/world-explorer/WorldExplorer";
@@ -20,7 +21,6 @@ import { NAV_SECTIONS, useShellStore, type NavSection } from "@/stores/shell-sto
  */
 const PLACEHOLDER_PHASE: Partial<Record<NavSection, string>> = {
   Scenarios: "Phase 7 — scenario creation, interventions, and async runs (§2.6).",
-  Research: "Phase 8/9 — experiments, model registry, validation reports (§3.4 Screen 13).",
   Settings: "Later phase — profile, workspaces, and access permissions (§3.4 Screen 15).",
 };
 
@@ -72,6 +72,7 @@ export function AppShell() {
           {activeSection === "World Intelligence" && <WorldIntelligence />}
           {activeSection === "Simulation Lab" && <SimulationLab />}
           {activeSection === "Timeline" && <TimelineView />}
+          {activeSection === "Research" && <ResearchCenter />}
           {activeSection === "Data Sources" && <DataSourcesPanel />}
           {PLACEHOLDER_PHASE[activeSection] && (
             <div className="overflow-y-auto">

@@ -80,7 +80,9 @@ def ingest_data_source(
     failure is recorded as a failed job and surfaced as 502.
     """
     source = _get_source_or_404(db, source_id)
-    entry = find_entry_for_source(source.provider_name, source.dataset_name)
+    entry = find_entry_for_source(
+        source.provider_name, source.dataset_name, source.geographic_coverage
+    )
     if entry is None:
         raise HTTPException(
             status_code=422,

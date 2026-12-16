@@ -60,6 +60,8 @@ WORLD_BANK_INDICATORS: dict[str, tuple[str, float, str]] = {
     "SL.UEM.TOTL.ZS": ("unemployment_percent", 1.0, "percent"),
     "AG.LND.FRST.ZS": ("forest_cover_percent", 1.0, "percent"),
     "EN.ATM.PM25.MC.M3": ("pm25_concentration_ug_m3", 1.0, "ug/m3"),
+    "SP.URB.TOTL.IN.ZS": ("urban_population_percent", 1.0, "percent"),
+    "EN.POP.DNST": ("population_density_per_km2", 1.0, "persons/km2"),
     # EN.ATM.CO2E.KT (total CO2) and EG.FIN.RNEW.ZS (renewable electricity
     # output %) are not valid on the current World Bank API (verified live,
     # Phase 4: "indicator was not found / deleted or archived") — unmapped.

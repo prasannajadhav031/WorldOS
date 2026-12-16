@@ -617,6 +617,94 @@ export async function downloadScenarioExport(
   URL.revokeObjectURL(url);
 }
 
+// --- Phase 9: validation & reliability -------------------------------------
+
+export interface BacktestReport {
+  model_code: string;
+  version_number: string;
+  holdout_start_year: number;
+  in_sample_metrics: Record<string, unknown> | null;
+  holdout_metrics: Record<string, unknown> | null;
+  comparisons: {
+    year: number;
+    observed: number;
+    modeled: number;
+    error_percent: number;
+  }[];
+  warnings: string[];
+}
+
+export interface CalibrationReport {
+  model_code: string;
+  new_version_number: string;
+  mape_before_percent: number | null;
+  mape_after_percent: number | null;
+  parameters: { parameter: string; before: unknown; after: unknown }[];
+  warnings: string[];
+}
+
+export interface SensitivityReport {
+  model_code: string;
+  target_variable_code: string | null;
+  horizon_year: number | null;
+  base_value_at_horizon: number | null;
+  rows: {
+    parameter: string;
+    factor: number;
+    output_value: number;
+    delta_percent: number;
+  }[];
+  note: string;
+}
+
+export interface ReliabilityCheck {
+  name: string;
+  status: string;
+  summary: string;
+  count: number | null;
+}
+
+export const runBacktest = (modelId: string, holdoutStartYear: number) =>
+  postJson<BacktestReport>(`/api/v1/models/${modelId}/backtest`, {
+    region_code: "IN",
+    holdout_start_year: holdoutStartYear,
+  });
+
+export const calibrateModel = (modelId: string) =>
+  postJson<CalibrationReport>(`/api/v1/models/${modelId}/calibrate`, {
+    region_code: "IN",
+  });
+
+export const getSensitivity = (modelId: string) =>
+  postJson<SensitivityReport>(`/api/v1/models/${modelId}/sensitivity`, {
+    region_code: "IN",
+  });
+
+export const getReproducibility = (modelId: string) =>
+  postJson<{
+    deterministic: boolean;
+    variables_compared: string[];
+    input_hash: string;
+  }>(`/api/v1/models/${modelId}/reproducibility`, { region_code: "IN" });
+
+export const getDataQualityReport = (signal?: AbortSignal) =>
+  getJson<{ overall_status: string; checks: ReliabilityCheck[] }>(
+    "/api/v1/validation/data-quality",
+    signal,
+  );
+
+export const getPerformanceReport = (signal?: AbortSignal) =>
+  getJson<{ operations: Record<string, unknown>[]; note: string }>(
+    "/api/v1/validation/performance",
+    signal,
+  );
+
+export const getSecurityReport = (signal?: AbortSignal) =>
+  getJson<{ overall_status: string; checks: ReliabilityCheck[]; recommendation: string }>(
+    "/api/v1/validation/security",
+    signal,
+  );
+
 export const getIndicatorSeries = (
   regionId: string,
   variableId: string,

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./worldos_dev.db"
     # Idempotently seed ontology definitions (layers/types/variables) on startup.
     seed_on_startup: bool = True
+    # Scenario execution backend: "background" (in-process FastAPI task) or
+    # "celery" (distributed worker via Redis — see app/tasks/celery_app.py).
+    execution_backend: str = "background"
     redis_url: str = "redis://localhost:6379/0"
     # Browser origins allowed to call the API (frontend dev server).
     cors_origins: tuple[str, ...] = (

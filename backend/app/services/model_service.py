@@ -42,7 +42,9 @@ from app.schemas.models import (  # noqa: E402
 from fastapi import HTTPException, status  # noqa: E402
 
 from simulation.core.types import DataPoint  # noqa: E402
+from simulation.models.economy.gdp import compute_gdp_projection  # noqa: E402
 from simulation.models.economy.impact import implied_gdp_from_generation  # noqa: E402
+from simulation.models.population.projection import compute_population_projection  # noqa: E402
 from simulation.models.energy.demand import compute_demand  # noqa: E402
 from simulation.models.energy.supply import compute_supply  # noqa: E402
 from simulation.models.environment.emissions import compute_emissions  # noqa: E402
@@ -122,6 +124,12 @@ def _compute_outputs(model_code: str, series: dict[str, list[DataPoint]], params
         outputs = implied_gdp_from_generation(
             series["generation"], series["gdp"], params
         )
+        return outputs, "gdp_billion_usd", "gdp_billion_usd"
+    if model_code == "population_projection_model":
+        outputs = compute_population_projection(series["population"], params)
+        return outputs, "population_count", "population_count"
+    if model_code == "gdp_projection_model":
+        outputs = compute_gdp_projection(series["gdp"], params)
         return outputs, "gdp_billion_usd", "gdp_billion_usd"
     raise ValueError(f"no compute implementation registered for model_code '{model_code}'")
 

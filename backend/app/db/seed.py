@@ -236,6 +236,44 @@ MODEL_SEED: list[dict] = [
             ("gdp_electricity_elasticity", 0.8, "dimensionless", "GDP elasticity consistent with the demand model"),
         ],
     },
+    {
+        "model_code": "population_projection_model",
+        "model_name": "Population Trend Projection",
+        "model_category": "demographic_projection",
+        "domain": "population",
+        "description": "Exponential national population trend; growth from the registered parameter or recent-window CAGR.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/population/projection.py",
+        "formulation": "population(t) = population(base) * (1+growth)^(t-base); growth=0 means recent-window CAGR",
+        "assumptions": [
+            "No fertility/mortality/migration components (Phase 10 trend model).",
+        ],
+        "input_schema": {"variables": ["population_count"]},
+        "output_schema": {"variables": ["population_count"]},
+        "known_limitations": "Trend extrapolation only; not a cohort-component demographic model.",
+        "parameters": [
+            ("growth_rate", 0.0, "1/year", "0 = derive from recent-window CAGR of the input series"),
+        ],
+    },
+    {
+        "model_code": "gdp_projection_model",
+        "model_name": "GDP Trend Projection",
+        "model_category": "economic_trend",
+        "domain": "economy",
+        "description": "Exponential GDP trend baseline; growth from the registered parameter or recent-window CAGR.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/economy/gdp.py",
+        "formulation": "gdp(t) = gdp(base) * (1+growth)^(t-base); growth=0 means recent-window CAGR",
+        "assumptions": [
+            "Trend baseline only; no sectoral/fiscal/shock modeling.",
+        ],
+        "input_schema": {"variables": ["gdp_billion_usd"]},
+        "output_schema": {"variables": ["gdp_billion_usd"]},
+        "known_limitations": "Simple trend extrapolation, not a macroeconomic forecast model.",
+        "parameters": [
+            ("growth_rate", 0.0, "1/year", "0 = derive from recent-window CAGR of the input series"),
+        ],
+    },
 ]
 
 
@@ -435,6 +473,29 @@ def seed_ontology(db: Session) -> None:
             )
         )
 
+    # Phase 10 geographic expansion: additional national regions (containers
+    # only; observations arrive via catalogue ingestion per country).
+    for region_code, region_name, country_code in [
+        ("US", "United States", "USA"),
+        ("CN", "China", "CHN"),
+        ("BR", "Brazil", "BRA"),
+        ("DE", "Germany", "DEU"),
+        ("JP", "Japan", "JPN"),
+    ]:
+        exists_region = db.scalar(
+            select(GeographicRegion).where(GeographicRegion.region_code == region_code)
+        )
+        if exists_region is None:
+            db.add(
+                GeographicRegion(
+                    region_code=region_code,
+                    region_name=region_name,
+                    region_type="national",
+                    parent_region_id=global_region.id,
+                    country_code=country_code,
+                )
+            )
+
     # Dataset catalogue sources (Phase 4): registry definitions with licence
     # metadata only — no observations exist until an ingestion run (§1.8).
     for entry in CATALOGUE.values():
@@ -442,6 +503,7 @@ def seed_ontology(db: Session) -> None:
             select(DataSource).where(
                 DataSource.provider_name == entry.provider_name,
                 DataSource.dataset_name == entry.dataset_name,
+                DataSource.geographic_coverage == entry.geographic_coverage,
             )
         )
         if exists is None:
