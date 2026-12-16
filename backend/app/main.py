@@ -4,6 +4,9 @@ Run locally:  uvicorn app.main:app --reload --port 8000
 Health check: GET /api/v1/health
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -16,7 +19,25 @@ settings = get_settings()
 configure_logging(settings.log_level)
 logger = get_logger(__name__)
 
-app = FastAPI(title=settings.app_name, version=settings.app_version)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if settings.seed_on_startup:
+        # Seed ontology definitions only; failures (e.g. migrations not yet
+        # run) are logged, not hidden — health stays up, registry APIs will
+        # report the underlying DB error until `alembic upgrade head` runs.
+        try:
+            from app.db.seed import seed_ontology
+            from app.db.session import SessionLocal
+
+            with SessionLocal() as db:
+                seed_ontology(db)
+        except Exception:
+            logger.exception("ontology seed failed; run alembic upgrade head")
+    yield
+
+
+app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
 
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(

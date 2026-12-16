@@ -44,13 +44,43 @@ rule (§7.2.16).
 5. **Health path** `GET /api/v1/health` is a TASK 01 addition (not in §2.6's
    list) required by §7.5's "API health endpoint" deliverable.
 
-## Known limitations (honest status)
+## TASK 02 — World Ontology and Entity Registry (delivered)
 
-- Docker daemon requires WSL2 on this Windows 10 Home machine
-  (`wsl --install` needs an elevated shell + reboot); Compose files are in
-  place and `docker compose config` validates, but containers were not run
-  during TASK 01 verification.
+Implemented per §7.5/§5.4–5.6/§5.9/§2.6, verified on both SQLite (tests +
+migration cycle) and the full Docker stack (PostGIS):
+
+- **Models + migration** `a3b6e318cd1d`: `world_layers`, `entity_types`,
+  `physical_variables`, `geographic_regions`, `world_entities`,
+  `dependency_edges`. UUID keys; `DataStatus` enum
+  (OBSERVED/ESTIMATED/SIMULATED/UNKNOWN, §5.13); JSONB-variant columns.
+- **Seed** (`app/db/seed.py`, idempotent on startup): the 12 layers (§1.6),
+  40 standard entity types, 36 core variables (incl. the §1.8 MVP energy
+  set), and the single `global`/Earth root region. **No entities or
+  observations are seeded** — the registry starts truthfully empty.
+- **APIs** (routers in `app/api/{world,entities,variables}.py`, logic in
+  `repositories/` + `services/registry_service.py`):
+  `GET /world/overview` (live DB counts), `GET /world/layers` (+ detail with
+  types/variables), `GET|POST /world/regions`, `GET /entities` (filters:
+  type/country/status/search, limit/offset), `GET|POST|PATCH /entities/...`,
+  `GET /entities/{id}/relationships`, `GET /variables[/{id}|/metadata|/history]`.
+  Unknown FK references → 422, duplicate `region_code` → 409, missing
+  resources → 404; coordinate/confidence ranges validated by schemas.
+- **Decisions/deviations:** `POST /world/regions` added (not in §2.6's list)
+  because regions must be creatable through the registry; `geometry` stays
+  GeoJSON until the Phase 2 PostGIS geospatial service (§5.15);
+  `dependency_edges` is schema + read API only — population is Phase 6;
+  variable `history` returns `[]` until Phase 2/4 ingestion (no fabricated
+  values); backend Compose command now runs `alembic upgrade head` on boot.
+- **Docker limitation resolved:** WSL2 + Docker Desktop are running; the
+  full stack was built and verified (`/world/overview` → 12 layers, 40
+  types, 36 variables, 1 region, 0 entities on PostGIS).
+
+## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).
+- TASK 02 geometry is GeoJSON in JSON columns, not a PostGIS `geometry`
+  column — spatial types/indexes arrive with the Phase 2 geospatial service.
+- Observations/time-series storage (TimescaleDB hypertables, §5.7) and data
+  sources/licensing (§5.8) are Phase 2/4, not TASK 02.
 - No datasets are selected/licensed yet (§1.8) — Phases 4–5 are blocked on
   that decision, not on code.

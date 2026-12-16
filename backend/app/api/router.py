@@ -1,8 +1,14 @@
 from fastapi import APIRouter
 
+from app.api.entities import router as entities_router
 from app.api.health import router as health_router
+from app.api.variables import router as variables_router
+from app.api.world import router as world_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
-# TASK 02+ routers (world, entities, variables, dependencies, scenarios,
-# models, analytics — WORLDOS.md §2.6) are included here as they land.
+api_router.include_router(world_router)
+api_router.include_router(entities_router)
+api_router.include_router(variables_router)
+# Later-phase routers (dependencies, scenarios, models, analytics —
+# WORLDOS.md §2.6, Phases 6–8) are included here as they land.

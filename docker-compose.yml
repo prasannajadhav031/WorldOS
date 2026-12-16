@@ -44,6 +44,8 @@ services:
       WORLDOS_LOG_LEVEL: ${WORLDOS_LOG_LEVEL:-INFO}
       WORLDOS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-worldos}:${POSTGRES_PASSWORD:-worldos_dev_password}@postgis:5432/${POSTGRES_DB:-worldos}
       WORLDOS_REDIS_URL: redis://redis:6379/0
+    # Apply migrations before serving so a fresh volume is usable immediately.
+    command: sh -c "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
     depends_on:

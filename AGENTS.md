@@ -3,19 +3,19 @@
 ## Source of truth & current state
 
 - **`WORLDOS.md` (v1.0, 2,190 lines) is the spec** — six concatenated documents: PRD (§1), TRD (§2), App Flow (§3), UI/UX Brief (§4), Backend Schema (§5), Implementation Plan (§6), plus Master Agent Instructions (§7). Read the relevant section(s) before implementing; don't work from memory of this summary.
-- **TASK 01 foundation is built and verified** (see `docs/architecture.md`): §6.3 repo layout, Next.js frontend shell, FastAPI backend (`GET /api/v1/health`), Alembic wired with an intentionally empty initial revision (tables come in TASK 02), Docker Compose for PostGIS/TimescaleDB/Redis/backend/frontend, pytest + Vitest. Next task is **TASK 02 — ontology & entity registry**; do not jump ahead to later phases.
-- **Docker daemon limitation on this machine:** Docker Desktop is installed but its daemon needs WSL2 (Windows 10 Home). WSL install needs an elevated shell + reboot (`wsl --install`); until then use the native commands below and `docker compose config` to validate Compose.
+- **TASK 01 + TASK 02 are built and verified** (see `docs/architecture.md`): §6.3 repo layout, Next.js frontend shell, FastAPI backend with ontology/registry APIs (`/api/v1/world/*`, `/entities`, `/variables`), Alembic migrations `7d530a3d35d4` (empty base) + `a3b6e318cd1d` (ontology/registry tables), idempotent ontology seed on startup (12 layers/40 types/36 variables/global region; **no entities seeded**), Docker Compose stack verified end-to-end on PostGIS. Next is **Phase 2 — backend/data foundation** (data-source registry, observations/provenance, PostGIS geometry); do not jump ahead to later phases.
+- Docker daemon is running (WSL2 + Docker Desktop on this Windows 10 Home machine); `docker compose up --build` works and the backend container runs `alembic upgrade head` on boot.
 - Source-of-truth hierarchy (§7.4): approved requirements → technical architecture → DB/API contracts → tested implementation → approved proposals. Never silently change product scope; flag ambiguities and get the engineering assumption approved before significant architectural decisions (§7.3).
 - Stack/structure in the spec are **proposals, not settled fact**: §2.2 is a "recommended initial implementation stack", §6.3 repo layout "may evolve". Deviate only with architectural justification — never add tech unnecessarily (§7.2.19). TASK 01 deviations are recorded in `docs/architecture.md`.
 
 ## Verified commands (this machine, 2026-12-16)
 
-Toolchain: Node 26.15 / npm 11 / Python 3.12.10 / Docker CLI 29 (daemon down, see above). After installs, a pre-existing shell may need `$env:Path` refreshed from the Machine+User registry values before `git`/`py`/`docker` resolve.
+Toolchain: Node 26.15 / npm 11 / Python 3.12.10 / Docker 29 (daemon up). After installs, a pre-existing shell may need `$env:Path` refreshed from the Machine+User registry values before `git`/`py`/`docker` resolve.
 
 - Backend: `cd backend` → `py -3.12 -m venv .venv` → `.venv\Scripts\python -m pip install -r requirements-dev.txt` → `.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000`; single test: `.venv\Scripts\python -m pytest tests/test_health.py -q`; migrations: `.venv\Scripts\python -m alembic upgrade head` (`DATABASE_URL` env or settings; native default SQLite, Compose overrides to PostGIS).
 - Frontend: `cd frontend` → `npm install` → `npm run dev` (port 3000), `npm test` (Vitest), `npm run typecheck`, `npm run lint`, `npm run build`. **`frontend/AGENTS.md` warns Next 16.5 differs from training data — read `frontend/node_modules/next/dist/docs/` before framework-level changes.**
-- Docker: `docker compose config` (validates without daemon) / `docker compose up --build` (needs daemon).
-- Order used for TASK 01 verification: backend pytest + Alembic upgrade (SQLite) → frontend test/typecheck/lint/build → both servers up, `GET /api/v1/health` OK + frontend HTTP 200.
+- Docker: `docker compose up --build` (backend auto-migrates + seeds on boot; PostGIS :5432, TimescaleDB :5433) / `docker compose down`.
+- TASK 02 verification order: backend pytest (18 tests incl. ontology/registry on isolated SQLite) → Alembic upgrade/downgrade/upgrade cycle → `docker compose up --build` with `/world/overview` returning live seeded counts on PostGIS.
 
 ## Proposed stack (verify before scaffolding — §2.2)
 
@@ -34,7 +34,7 @@ Toolchain: Node 26.15 / npm 11 / Python 3.12.10 / Docker CLI 29 (daemon down, se
 ## Scope discipline — build in this order
 
 - **Do not build all 12 layers or the whole app at once** (§7.2.20, §7.5). Follow Phases 0–10 (§6.2): foundation → world ontology → backend/data → frontend → intelligence → initial domain sim → dependency engine → alternative-reality engine → analytics → validation → global expansion.
-- **TASK 01 is done; TASK 02 is next:** twelve world layers, entity types, physical variables, standard entity schemas, data-status classifications, geographic region schema, entity-registry APIs (§7.5, schema in §5.4–5.6).
+- **TASK 01 + TASK 02 are done; Phase 2 is next:** data-source registry, observation APIs + provenance, PostGIS geometry/geospatial service (§6.2 Phase 2, schema §5.6–5.8). Dependency edges table exists but is populated only in Phase 6.
 - **MVP is one vertical slice:** Energy + Economy + Environment, one country (India proposed, *subject to dataset availability/licensing* — no dataset is approved yet), variables = electricity generation/demand, fuel supply, power infrastructure, weather, industrial + household consumption, prices, govt taxes/subsidies, emissions. Reference experiment: *what if govt reduces fuel/electricity taxes?* (§1.8).
 
 ## Non-negotiable integrity rules
