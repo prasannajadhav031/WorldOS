@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* WORLDOS.md §4.3 design palette + §4.4 typography (Tailwind v4 theme tokens). */
+@theme inline {
+  --color-deep-space: #080d16;
+  --color-midnight: #101a2b;
+  --color-panel: #162235;
+  --color-elevated: #1d2c40;
+  --color-scientific-blue: #4c9aff;
+  --color-cyan-accent: #38d9e6;
+  --color-world-green: #48c78e;
+  --color-warning: #e9b44c;
+  --color-critical: #e76f72;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #98a9bc;
+  --color-border: #29394d;
+
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+body {
+  background: #080d16;
+  color: #f1f5f9;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}

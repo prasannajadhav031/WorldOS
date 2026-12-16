@@ -1,0 +1,69 @@
+# WORLDOS local development services (TASK 01).
+# Run: docker compose up --build
+# Validate without the daemon: docker compose config
+#
+# Native (non-Docker) dev uses SQLite for the backend — see backend/README.md.
+# Postgres/PostGIS/TimescaleDB split follows WORLDOS.md §5.15 storage policy.
+services:
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-worldos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-worldos_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-worldos}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-worldos} -d ${POSTGRES_DB:-worldos}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-worldos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-worldos_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-worldos}
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    environment:
+      WORLDOS_ENVIRONMENT: ${WORLDOS_ENVIRONMENT:-development}
+      WORLDOS_LOG_LEVEL: ${WORLDOS_LOG_LEVEL:-INFO}
+      WORLDOS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-worldos}:${POSTGRES_PASSWORD:-worldos_dev_password}@postgis:5432/${POSTGRES_DB:-worldos}
+      WORLDOS_REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgis:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgis_data:
+  timescale_data:
