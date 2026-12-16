@@ -13,8 +13,12 @@ the TASK 01 foundation record is in [`docs/architecture.md`](./docs/architecture
 entity registry; data registry/observations/PostGIS; frontend dashboard,
 globe Explorer, search, inspector; World Intelligence with licence-verified
 World Bank + Ember datasets ingested for India — see `docs/datasets.md`).
-Next: Phase 5 — initial domain simulation (Energy+Economy+Environment).
-Implemented incrementally per `WORLDOS.md`
+Next: Phase 9 — Validation and Reliability. (Phase 5: model registry +
+v1 models + backtests; Phase 6: dependency engine; Phase 7: scenarios/
+orchestrator/checkpoints; Phase 8: stored comparisons, impact timeline,
+geographic impact, dependency-chain explanations, uncertainty sweeps,
+and JSON/CSV/Markdown exports — try the §1.8 electricity-tax experiment
+in the Simulation Lab.) Implemented incrementally per `WORLDOS.md`
 §6.2/§7.5 — most systems do not exist yet and nothing is presented as
 fabricated data.
 

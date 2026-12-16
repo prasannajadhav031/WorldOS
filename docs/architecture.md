@@ -183,6 +183,135 @@ Environment). Full catalogue/mappings/licence citations: `docs/datasets.md`.
   inflation, unemployment, population, forest, PM2.5, electricity
   generation) with correct statuses/sources.
 
+## Phase 5 — Initial Domain Simulation (delivered)
+
+Per §6.2 Phase 5 (Energy + Economy + Environment vertical slice):
+
+- **Model registry** (§5.10, migration `752c1be8088e`): `simulation_models`,
+  `model_versions`, `model_parameters` seeded with four v1 models —
+  electricity demand (GDP/population elasticities + sector shares),
+  electricity supply (growth compounding + adequacy), electricity
+  emissions (grid factor), economic impact (price elasticity chain).
+  Registry APIs: `GET/POST /models`, versions, parameters (409 on
+  duplicate code/version/parameter).
+- **Compute models** live in the top-level `simulation/` package (§6.3) as
+  pure stdlib functions over annual series with explicit assumptions on
+  every result; backend image now builds from the repo-root context so the
+  package ships with the API (`simulation` import shim in
+  `backend/app/services/model_service.py`, parents[3] = repo root locally,
+  `/app` in the image).
+- **Validation execution** (`POST /models/{id}/validate`): backtests each
+  model against ingested India observations (demand vs observed generation
+  as baseline proxy; supply trend vs generation; impact inverted vs GDP;
+  emissions has no observed comparator yet → metrics null + warning).
+  Runs/results persist per §5.11 labelled `SIMULATED` with reproducibility
+  hashes, per-result validation metrics in uncertainty metadata, and the
+  version's `validation_metrics` updated. `scenario_id` stays null until
+  Phase 7 adds the scenarios table/FK.
+- **Frontend**: Simulation Lab shows the registry (formulation,
+  parameters, assumptions, limitations) and runs/displays backtests
+  (metrics, observed-vs-modeled chart, comparison table) with an explicit
+  "diagnostic, not a forecast" banner. Scenario creation remains Phase 7.
+- **Live check:** demand backtest over 41 overlapping years → MAPE 17.84%,
+  bias −4.80% — reported as-is for uncalibrated elasticities; calibration
+  is Phase 9 work, parameters are versioned to make that auditable.
+
+## Phase 6 — Dependency Engine (delivered)
+
+Per §6.2 Phase 6 (schema §5.9):
+
+- **Registry** (migration `b94676885465`): `dependencies` table seeded with
+  10 cross-system links (GDP/population→demand, demand→sector splits,
+  demand→generation lag, generation→emissions/gdp/price, price→demand,
+  tax→price), each with mathematical rule, elasticity in
+  `parameter_definition`, delay, confidence, evidence reference, model
+  link, and `validation_status` (`structural` for the emissions identity,
+  `assumed_v1` elsewhere — honest until Phase 9 calibration). APIs:
+  `GET/POST/PATCH /dependencies`, `GET /dependencies/graph`.
+  Constraints: references must resolve (422), no self-loops, non-negative
+  delays, confidence 0..1, duplicate triples 409.
+- **Engine** (`simulation/dependencies/engine.py`, pure + unit-tested):
+  adjacency graph, bounded DFS cycle enumeration, and percent-to-percent
+  propagation — delays accumulate along paths, multiple paths superpose
+  linearly, feedback-loop revisits are damped (0.5^revisits, depth-bounded)
+  and cycles are reported rather than hidden. Assumptions are returned
+  with every result.
+- **Impact analytics**: `POST /analytics/dependency-impact` executes the
+  engine over registry rows (by variable code/id + region scope check).
+  Live check: tax −20% → price −10% (+1y) → demand +3% → emissions +3%
+  (+3y), with two damped feedback cycles reported.
+- **Visualization**: Simulation Lab dependency panel — layered SVG graph
+  (sign/delay/elasticity on edges, click-to-select node) + impact
+  estimator form with per-path results table and cycle reporting.
+- **Not yet**: `dependency_edges` (entity-level) population and the
+  Phase 7 orchestrator's use of this engine for scenario execution;
+  constraint checking beyond registry-level rules arrives with execution
+  (Phase 7) and calibration (Phase 9).
+
+## Phase 7 — Alternative Reality Engine (delivered)
+
+Per §6.2 Phase 7 (schema §5.11, migration `d0834b172058`):
+
+- **Scenarios/interventions**: `scenarios` + `scenario_interventions`
+  tables and full §2.6 APIs (create/list/get/patch, add/list interventions).
+  Validation: region must exist, variable/entity/region references resolve,
+  percent/set interventions require their value field, edits blocked while
+  running (409); editing after completion resets status to draft.
+  `baseline_reference` records the chosen baseline (region + basis);
+  `workspace_id`/`created_by` stay null until auth/workspaces land.
+- **Orchestrator** (`simulation/orchestrator/engine.py`, pure + tested):
+  Phase 5 models build baseline trajectories (drivers extrapolated by
+  recent CAGR beyond observations), interventions shift trajectories from
+  their effective year, the Phase 6 graph propagates deltas with delays
+  and damped feedback, and the emissions identity is recomputed last.
+  Single-pass composition is documented in-module; no coupled solver is
+  claimed.
+- **Async execution**: `POST /scenarios/{id}/run` → 202 + queued run;
+  BackgroundTasks execute with their own session, updating checkpoint
+  references per phase (`baseline` → `interventions-applied` →
+  `results-written:N` → `completed-year:Y`), reproducibility hash over
+  inputs/params/interventions/dependencies, and scenario/run status
+  transitions. Failures persist failed runs with errors (no baseline writes).
+- **Results/compare**: `GET .../results` (latest completed run or by id),
+  `GET .../compare` diffs simulated vs no-intervention baseline (or another
+  scenario's latest run) per variable/year. `scenario_comparisons` table
+  exists; GET compare computes on the fly without persisting (Phase 8).
+- **Frontend**: Scenarios panel in the Simulation Lab (create, intervene,
+  run/poll status with checkpoint display, modeled-vs-baseline chart and
+  diff table). Live check of the §1.8 experiment: tax −20% from 2026 →
+  demand +3.00% from 2027 (growing with feedback), checkpoint
+  `completed-year-2035` on a 10-year horizon.
+
+## Phase 8 — Results and Analytics (delivered)
+
+Per §6.2 Phase 8:
+
+- **Comparison engine**: Phase 7 on-the-fly compare plus *stored*
+  comparisons (`POST/GET /scenarios/{id}/comparisons` over the §5.11
+  `scenario_comparisons` table; metadata carries per-variable peaks).
+  GET compare remains compute-on-read for baseline-trajectory comparisons.
+- **Impact timeline** (`GET /scenarios/{id}/timeline` + Timeline screen):
+  intervention, first-deviation, peak-deviation (negligible ±0.01% peaks
+  filtered), and run-completed events per variable.
+- **Geographic impact** (`GET .../geo-impact`): single-region honesty —
+  scenario region + impacted variables with peaks; all other regions listed
+  as *not simulated*, never shown as impacted.
+- **Dependency-chain explanations** (`GET .../explanation?variable_code=`):
+  deterministic re-execution producing per-chain natural-language paths
+  with effects/arrivals, assumptions, and warnings.
+- **Uncertainty representation**: deterministic ±20% one-at-a-time
+  parameter sweep over the registry parameters (11 runs incl. base),
+  returned as per-year min/median/max bands and drawn as a shaded band on
+  the results chart. Explicitly **not** a confidence interval (sensitivity
+  of an uncalibrated v1 model structure).
+- **Exports/research reports**: JSON + CSV export of scenario/results/
+  compare, and a Markdown research report (interventions, assumptions,
+  key impacts, catalogue provenance with licences, uncertainty note) via
+  `GET .../export` and `GET .../report`; UI download buttons in the lab.
+- Live verification on the Phase 7 tax scenario: 14 timeline events,
+  6 impacted variables, 3 explanation chains for demand, 11-year
+  uncertainty band (11 sweep runs), report/CSV downloads served correctly.
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).

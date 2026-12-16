@@ -15,10 +15,45 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.repositories import ontology as ontology_repo
 from app.repositories import registry as registry_repo
-from app.schemas.analytics import IndicatorOut, SeriesOut
+from app.schemas.analytics import (
+    DependencyImpactOut,
+    DependencyImpactRequest,
+    IndicatorOut,
+    SeriesOut,
+)
 from app.services import analytics_service
+from app.services import dependency_service
 
 router = APIRouter(tags=["analytics"])
+
+
+@router.post("/analytics/dependency-impact", response_model=DependencyImpactOut)
+def analytics_dependency_impact(
+    payload: DependencyImpactRequest, db: Session = Depends(get_db)
+) -> DependencyImpactOut:
+    """Estimate downstream percent impacts of a change at one variable
+    through the dependency graph (Phase 6 engine; elasticities are
+    registry assumptions, surfaced in the response)."""
+    if payload.region_code is not None:
+        if registry_repo.get_region_by_code(db, payload.region_code) is None:
+            raise HTTPException(
+                status_code=404, detail=f"region '{payload.region_code}' not found"
+            )
+    variable = None
+    if payload.variable_code is not None:
+        variable = ontology_repo.get_variable_by_code(db, payload.variable_code)
+    elif payload.variable_id is not None:
+        variable = ontology_repo.get_variable(db, payload.variable_id)
+    if variable is None:
+        raise HTTPException(status_code=404, detail="variable not found")
+    return dependency_service.estimate_impact(
+        db,
+        variable_code=variable.variable_code,
+        variable_name=variable.name,
+        change_percent=payload.change_percent,
+        region_code=payload.region_code,
+        max_depth=payload.max_depth,
+    )
 
 
 @router.get("/analytics/global", response_model=list[IndicatorOut])

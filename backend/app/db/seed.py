@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.logging import get_logger
 from app.ingestion.catalogue import CATALOGUE
 from app.models.data import DataSource
+from app.models.simulation import ModelParameter, ModelVersion, SimulationModel
 from app.models.ontology import EntityType, PhysicalVariable, WorldLayer
 from app.models.registry import GeographicRegion
 
@@ -147,6 +148,220 @@ VARIABLES: list[tuple[str, str, str | None, str, str | None]] = [
 ]
 
 
+# Phase 5 model registry seed (§5.10). Parameter defaults mirror the pure
+# compute defaults in simulation/models/* — the DB values are what the
+# backend actually executes with; both are uncalibrated v1 assumptions.
+MODEL_SEED: list[dict] = [
+    {
+        "model_code": "electricity_demand_model",
+        "model_name": "Electricity Demand (GDP-Population Elasticity)",
+        "model_category": "energy_demand",
+        "domain": "energy",
+        "description": "Annual electricity demand from GDP and population elasticities around a base year proxied by observed generation.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/energy/demand.py",
+        "formulation": "demand(t) = demand(base) * (GDP(t)/GDP(base))^gdp_elasticity * (POP(t)/POP(base))^population_elasticity; sector splits by fixed shares.",
+        "assumptions": [
+            "Baseline demand proxied by observed generation in the base year; losses/trade ignored.",
+            "Elasticities and sector shares are uncalibrated v1 assumptions pending Phase 9 calibration.",
+        ],
+        "input_schema": {"variables": ["electricity_generation_gwh", "gdp_billion_usd", "population_count"]},
+        "output_schema": {"variables": ["electricity_demand_gwh", "industrial_electricity_consumption_gwh", "household_electricity_consumption_gwh"]},
+        "known_limitations": "Annual national scale only; no price, weather, or appliance-saturation effects.",
+        "parameters": [
+            ("gdp_elasticity", 0.8, "dimensionless", "GDP elasticity of electricity demand"),
+            ("population_elasticity", 0.5, "dimensionless", "Population elasticity of electricity demand"),
+            ("industrial_share", 0.42, "share", "Industrial share of total demand (assumption)"),
+            ("household_share", 0.33, "share", "Household share of total demand (assumption)"),
+        ],
+    },
+    {
+        "model_code": "electricity_supply_model",
+        "model_name": "Electricity Supply Trend",
+        "model_category": "energy_supply",
+        "domain": "energy",
+        "description": "Generation supply projected by compounding base-year generation at a fixed growth rate, with optional adequacy ratio vs demand.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/energy/supply.py",
+        "formulation": "supply(t) = generation(base) * (1 + annual_growth_rate)^(t-base)",
+        "assumptions": [
+            "Constant growth rate (uncalibrated v1 assumption); no capacity, fuel-mix, or outage modelling.",
+        ],
+        "input_schema": {"variables": ["electricity_generation_gwh", "electricity_demand_gwh (optional)"]},
+        "output_schema": {"variables": ["electricity_generation_gwh", "supply_demand_ratio (optional)"]},
+        "known_limitations": "Trend extrapolation only; not a capacity-expansion or dispatch model.",
+        "parameters": [
+            ("annual_growth_rate", 0.04, "1/year", "Assumed annual generation growth rate"),
+            ("reserve_margin", 0.10, "share", "Reserve margin recorded for adequacy checks"),
+        ],
+    },
+    {
+        "model_code": "electricity_emissions_model",
+        "model_name": "Electricity Emissions (Grid Factor)",
+        "model_category": "environment_emissions",
+        "domain": "environment",
+        "description": "Electricity-sector CO2 from generation times a grid-average emission factor.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/environment/emissions.py",
+        "formulation": "emissions_mt(t) = generation_gwh(t) * emission_factor_t_per_gwh / 1e6",
+        "assumptions": [
+            "Single grid-average emission factor (uncalibrated v1 assumption).",
+            "Electricity-sector CO2 only; not total national emissions.",
+        ],
+        "input_schema": {"variables": ["electricity_generation_gwh"]},
+        "output_schema": {"variables": ["energy_emissions_million_tonnes_co2e"]},
+        "known_limitations": "No fuel-mix, efficiency, or non-CO2 pollutant modelling; no observed comparator ingested yet.",
+        "parameters": [
+            ("emission_factor_t_per_gwh", 700.0, "tCO2/GWh", "Grid-average emission factor (assumption)"),
+        ],
+    },
+    {
+        "model_code": "electricity_economic_impact_model",
+        "model_name": "Electricity Price / Economic Impact",
+        "model_category": "economic_impact",
+        "domain": "economy",
+        "description": "Elasticity chain from an electricity price change to demand and implied GDP; historical mode inverts generation changes into implied GDP for validation.",
+        "version_number": "1.0.0",
+        "code_reference": "simulation/models/economy/impact.py",
+        "formulation": "demand_change% = price_elasticity * price_change%; implied GDP(t) = GDP(base) * (demand(t)/demand(base))^(1/gdp_electricity_elasticity)",
+        "assumptions": [
+            "Elasticities are uncalibrated v1 assumptions, consistent with the demand model.",
+            "Single national price shock; no fiscal, sectoral, or behavioural feedbacks.",
+        ],
+        "input_schema": {"variables": ["electricity_generation_gwh", "gdp_billion_usd"]},
+        "output_schema": {"variables": ["electricity_demand_gwh", "gdp_billion_usd"]},
+        "known_limitations": "Reduced-form elasticity arithmetic, not a macroeconomic model; outputs are SIMULATED diagnostics only.",
+        "parameters": [
+            ("price_elasticity_of_demand", -0.3, "dimensionless", "Demand response to electricity price changes"),
+            ("gdp_electricity_elasticity", 0.8, "dimensionless", "GDP elasticity consistent with the demand model"),
+        ],
+    },
+]
+
+
+def _seed_model_registry(db: Session) -> None:
+    for spec in MODEL_SEED:
+        model = db.scalar(
+            select(SimulationModel).where(SimulationModel.model_code == spec["model_code"])
+        )
+        if model is None:
+            model = SimulationModel(
+                model_code=spec["model_code"],
+                model_name=spec["model_name"],
+                model_category=spec["model_category"],
+                description=spec["description"],
+                domain=spec["domain"],
+                owner="WORLDOS",
+                status="active",
+            )
+            db.add(model)
+            db.flush()
+        version = db.scalar(
+            select(ModelVersion).where(
+                ModelVersion.model_id == model.id,
+                ModelVersion.version_number == spec["version_number"],
+            )
+        )
+        if version is None:
+            version = ModelVersion(
+                model_id=model.id,
+                version_number=spec["version_number"],
+                code_reference=spec["code_reference"],
+                formulation=spec["formulation"],
+                assumptions=spec["assumptions"],
+                input_schema=spec["input_schema"],
+                output_schema=spec["output_schema"],
+                calibration_metadata={"status": "uncalibrated-v1"},
+                validation_metrics={"status": "uncalibrated"},
+                supported_resolution="annual",
+                known_limitations=spec["known_limitations"],
+            )
+            db.add(version)
+            db.flush()
+            for name, value, unit, description in spec["parameters"]:
+                db.add(
+                    ModelParameter(
+                        model_version_id=version.id,
+                        parameter_name=name,
+                        default_value=value,
+                        unit=unit,
+                        description=description,
+                    )
+                )
+
+
+# Phase 6 dependency seed (§5.9): (source, target, relationship_type,
+# direction, elasticity, delay_years, confidence, model_code, rule,
+# evidence, validation_status). Elasticities mirror Phase 5 model
+# parameters; most are assumed_v1 until Phase 9 calibration.
+DEPENDENCY_SEED: list[tuple] = [
+    ("gdp_billion_usd", "electricity_demand_gwh", "drives", "positive", 0.8, 1, 0.5, "electricity_demand_model", "demand_change% = gdp_change% * gdp_elasticity", "Phase 5 demand model parameter (uncalibrated)", "assumed_v1"),
+    ("population_count", "electricity_demand_gwh", "drives", "positive", 0.5, 1, 0.5, "electricity_demand_model", "demand_change% = population_change% * population_elasticity", "Phase 5 demand model parameter (uncalibrated)", "assumed_v1"),
+    ("electricity_demand_gwh", "industrial_electricity_consumption_gwh", "comprises", "positive", 1.0, 0, 0.6, "electricity_demand_model", "industrial_change% = total_change% (0.42 share scales levels, not %)", "Phase 5 demand model sector-share assumption", "assumed_v1"),
+    ("electricity_demand_gwh", "household_electricity_consumption_gwh", "comprises", "positive", 1.0, 0, 0.6, "electricity_demand_model", "household_change% = total_change% (0.33 share scales levels, not %)", "Phase 5 demand model sector-share assumption", "assumed_v1"),
+    ("electricity_demand_gwh", "electricity_generation_gwh", "supplies", "positive", 1.0, 2, 0.4, "electricity_supply_model", "generation responds to demand change with a 2-year lag (assumption)", "Phase 5 supply model linkage assumption", "assumed_v1"),
+    ("electricity_generation_gwh", "energy_emissions_million_tonnes_co2e", "emits", "positive", 1.0, 0, 0.9, "electricity_emissions_model", "emissions_mt = generation_gwh * emission_factor / 1e6 (model identity at fixed factor)", "Phase 5 emissions model identity", "structural"),
+    ("electricity_generation_gwh", "gdp_billion_usd", "enables", "positive", 1.25, 1, 0.3, "electricity_economic_impact_model", "implied_gdp_change% ~= generation_change% / gdp_electricity_elasticity", "Inverse of demand-model GDP elasticity (Phase 5 impact model)", "assumed_v1"),
+    ("electricity_price_per_kwh", "electricity_demand_gwh", "influences", "negative", 0.3, 0, 0.5, "electricity_economic_impact_model", "demand_change% = price_elasticity * price_change% (elasticity stored as magnitude, direction negative)", "Phase 5 economic impact model parameter (uncalibrated)", "assumed_v1"),
+    ("government_energy_tax_rate_percent", "electricity_price_per_kwh", "influences", "positive", 0.5, 1, 0.3, None, "price_change% = tax_change% * pass_through (assumption)", "§1.8 reference-experiment pass-through assumption (uncalibrated)", "assumed_v1"),
+    ("electricity_generation_gwh", "electricity_price_per_kwh", "influences", "negative", 0.2, 1, 0.3, None, "price_change% = -0.2 * generation_change% (market assumption)", "Supply-price market assumption (uncalibrated)", "assumed_v1"),
+]
+
+
+def _seed_dependencies(db: Session) -> None:
+    from app.models.registry import Dependency
+
+    variables = {
+        v.variable_code: v
+        for v in db.scalars(select(PhysicalVariable)).all()
+    }
+    models = {
+        m.model_code: m
+        for m in db.scalars(select(SimulationModel)).all()
+    }
+    for (
+        source_code,
+        target_code,
+        rel_type,
+        direction,
+        elasticity,
+        delay,
+        confidence,
+        model_code,
+        rule,
+        evidence,
+        validation_status,
+    ) in DEPENDENCY_SEED:
+        source = variables.get(source_code)
+        target = variables.get(target_code)
+        if source is None or target is None:
+            continue
+        exists = db.scalar(
+            select(Dependency).where(
+                Dependency.source_variable_id == source.id,
+                Dependency.target_variable_id == target.id,
+                Dependency.relationship_type == rel_type,
+            )
+        )
+        if exists is None:
+            db.add(
+                Dependency(
+                    source_variable_id=source.id,
+                    target_variable_id=target.id,
+                    relationship_type=rel_type,
+                    influence_direction=direction,
+                    model_id=models[model_code].id if model_code and model_code in models else None,
+                    mathematical_rule=rule,
+                    parameter_definition={"elasticity": elasticity},
+                    time_delay_years=delay,
+                    geographic_scope="IN (national)",
+                    confidence_level=confidence,
+                    evidence_reference=evidence,
+                    validation_status=validation_status,
+                )
+            )
+
+
 def seed_ontology(db: Session) -> None:
     layers_by_code: dict[str, WorldLayer] = {}
     for layer_code, layer_name in LAYERS:
@@ -245,6 +460,9 @@ def seed_ontology(db: Session) -> None:
                     format=entry.format,
                 )
             )
+
+    _seed_model_registry(db)
+    _seed_dependencies(db)
 
     db.commit()
     logger.info(

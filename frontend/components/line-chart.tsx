@@ -27,7 +27,23 @@ function formatAxis(value: number): string {
   }).format(value);
 }
 
-export function LineChart({ points, unit }: { points: ChartPoint[]; unit: string }) {
+export interface ChartBandPoint {
+  label: string;
+  minimum: number;
+  maximum: number;
+}
+
+export function LineChart({
+  points,
+  unit,
+  comparePoints,
+  band,
+}: {
+  points: ChartPoint[];
+  unit: string;
+  comparePoints?: ChartPoint[];
+  band?: ChartBandPoint[];
+}) {
   if (points.length === 0) {
     return (
       <p className="text-sm text-text-secondary">
@@ -36,7 +52,11 @@ export function LineChart({ points, unit }: { points: ChartPoint[]; unit: string
     );
   }
 
-  const values = points.map((point) => point.value);
+  const values = [
+    ...points.map((point) => point.value),
+    ...(comparePoints ?? []).map((point) => point.value),
+    ...(band ?? []).flatMap((point) => [point.minimum, point.maximum]),
+  ];
   const rawMin = Math.min(...values);
   const rawMax = Math.max(...values);
   const span = rawMax - rawMin || Math.abs(rawMax) || 1;
@@ -79,7 +99,40 @@ export function LineChart({ points, unit }: { points: ChartPoint[]; unit: string
             </text>
           </g>
         ))}
+        {band && band.length > 0 && (
+          <polygon
+            points={[
+              ...band.map(
+                (point) =>
+                  `${xFor(Math.max(0, points.findIndex((p) => p.label === point.label)))},${yFor(point.minimum)}`,
+              ),
+              ...[...band]
+                .reverse()
+                .map(
+                  (point) =>
+                    `${xFor(Math.max(0, points.findIndex((p) => p.label === point.label)))},${yFor(point.maximum)}`,
+                ),
+            ].join(" ")}
+            fill="#38D9E6"
+            opacity="0.14"
+            stroke="none"
+          />
+        )}
         <polyline points={polyline} fill="none" stroke="#38D9E6" strokeWidth="2" />
+        {comparePoints && comparePoints.length > 0 && (
+          <polyline
+            points={comparePoints
+              .map(
+                (point) =>
+                  `${xFor(Math.max(0, points.findIndex((p) => p.label === point.label)))},${yFor(point.value)}`,
+              )
+              .join(" ")}
+            fill="none"
+            stroke="#E9B44C"
+            strokeWidth="2"
+            strokeDasharray="5 4"
+          />
+        )}
         {points.map((point, index) => (
           <circle
             key={`${point.label}-${index}`}
@@ -112,6 +165,10 @@ export function LineChart({ points, unit }: { points: ChartPoint[]; unit: string
       <figcaption className="mt-1 font-mono text-xs text-text-secondary">
         {points.length} observation{points.length === 1 ? "" : "s"} · {points[0].label} →{" "}
         {points[points.length - 1].label} · hover points for exact values
+        {comparePoints && comparePoints.length > 0
+          ? " · amber dashed = observed comparator"
+          : ""}
+        {band && band.length > 0 ? " · shaded band = parameter-sensitivity range" : ""}
       </figcaption>
     </figure>
   );

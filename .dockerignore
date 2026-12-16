@@ -1,0 +1,7 @@
+# Repo-root build context (backend image) — keep it lean.
+.git
+frontend/
+backend/.venv/
+**/__pycache__
+*.db
+.env

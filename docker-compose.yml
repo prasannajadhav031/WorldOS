@@ -38,7 +38,9 @@ services:
       - "6379:6379"
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       WORLDOS_ENVIRONMENT: ${WORLDOS_ENVIRONMENT:-development}
       WORLDOS_LOG_LEVEL: ${WORLDOS_LOG_LEVEL:-INFO}

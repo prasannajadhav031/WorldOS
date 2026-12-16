@@ -10,7 +10,17 @@ from app.models.data import (
 )
 from app.models.enums import DataStatus, OperationalStatus
 from app.models.ontology import EntityType, PhysicalVariable, WorldLayer
-from app.models.registry import DependencyEdge, GeographicRegion, WorldEntity
+from app.models.registry import Dependency, DependencyEdge, GeographicRegion, WorldEntity
+from app.models.simulation import (
+    ModelParameter,
+    ModelVersion,
+    Scenario,
+    ScenarioComparison,
+    ScenarioIntervention,
+    SimulationModel,
+    SimulationResult,
+    SimulationRun,
+)
 
 __all__ = [
     "DataStatus",
@@ -20,10 +30,19 @@ __all__ = [
     "PhysicalVariable",
     "GeographicRegion",
     "WorldEntity",
+    "Dependency",
     "DependencyEdge",
     "DataSource",
     "IngestionJob",
     "DataQualityReport",
     "Observation",
     "ObservationMetadata",
+    "SimulationModel",
+    "ModelVersion",
+    "ModelParameter",
+    "SimulationRun",
+    "SimulationResult",
+    "Scenario",
+    "ScenarioIntervention",
+    "ScenarioComparison",
 ]

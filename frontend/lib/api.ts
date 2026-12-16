@@ -152,6 +152,9 @@ export const getOverview = (signal?: AbortSignal) =>
 export const getLayers = (signal?: AbortSignal) =>
   getJson<WorldLayer[]>("/api/v1/world/layers", signal);
 
+export const getVariables = (signal?: AbortSignal) =>
+  getJson<PhysicalVariable[]>("/api/v1/variables", signal);
+
 export const getLayerDetail = (layerId: string, signal?: AbortSignal) =>
   getJson<LayerDetail>(`/api/v1/world/layers/${layerId}`, signal);
 
@@ -241,6 +244,378 @@ export const listRegions = (signal?: AbortSignal) =>
 
 export const getRegionalIndicators = (regionId: string, signal?: AbortSignal) =>
   getJson<Indicator[]>(`/api/v1/analytics/regions/${regionId}`, signal);
+
+// --- Model registry / validation (Phase 5) ---------------------------------
+
+export interface SimulationModelInfo {
+  id: string;
+  model_code: string;
+  model_name: string;
+  model_category: string;
+  description: string | null;
+  domain: string | null;
+  status: string;
+}
+
+export interface ModelVersionInfo {
+  id: string;
+  version_number: string;
+  formulation: string | null;
+  assumptions: string[] | null;
+  known_limitations: string | null;
+  supported_resolution: string | null;
+  validation_metrics: Record<string, unknown> | null;
+  parameters: {
+    parameter_name: string;
+    default_value: unknown;
+    unit: string | null;
+    description: string | null;
+  }[];
+}
+
+export interface ValidationComparison {
+  year: number;
+  observed: number;
+  modeled: number;
+  error_percent: number;
+}
+
+export interface ValidationReport {
+  model_code: string;
+  version_number: string;
+  region_code: string;
+  status: string;
+  run_id: string;
+  metrics: {
+    observations_compared?: number;
+    mape_percent?: number;
+    mae?: number;
+    rmse?: number;
+    bias_percent?: number;
+    comparator_variable_code?: string;
+  } | null;
+  comparisons: ValidationComparison[];
+  assumptions: string[];
+  warnings: string[];
+}
+
+export const getModels = (signal?: AbortSignal) =>
+  getJson<SimulationModelInfo[]>("/api/v1/models", signal);
+
+export const getModelVersions = (modelId: string, signal?: AbortSignal) =>
+  getJson<ModelVersionInfo[]>(`/api/v1/models/${modelId}/versions`, signal);
+
+export async function validateModel(
+  modelId: string,
+  regionCode: string,
+): Promise<ValidationReport> {
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/+$/, "")}/api/v1/models/${modelId}/validate`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ region_code: regionCode }),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Validation failed: HTTP ${response.status}`);
+  }
+  return (await response.json()) as ValidationReport;
+}
+
+// --- Dependency graph / impact (Phase 6) -----------------------------------
+
+export interface DependencyGraphNode {
+  id: string;
+  variable_code: string;
+  name: string;
+  unit: string | null;
+}
+
+export interface DependencyGraphEdge {
+  id: string;
+  source_code: string | null;
+  target_code: string | null;
+  relationship_type: string;
+  influence_direction: string;
+  elasticity: number;
+  time_delay_years: number;
+  confidence_level: number | null;
+  validation_status: string;
+}
+
+export interface DependencyGraph {
+  nodes: DependencyGraphNode[];
+  edges: DependencyGraphEdge[];
+}
+
+export interface DependencyImpact {
+  variable_code: string;
+  name: string;
+  effect_percent: number;
+  arrival_offset_years: number;
+  hops: number;
+  path: string[];
+}
+
+export interface DependencyImpactReport {
+  variable_code: string;
+  change_percent: number;
+  region_code: string | null;
+  impacts: DependencyImpact[];
+  cycles_detected: string[][];
+  assumptions: string[];
+  warnings: string[];
+}
+
+export const getDependencyGraph = (signal?: AbortSignal) =>
+  getJson<DependencyGraph>("/api/v1/dependencies/graph", signal);
+
+export async function estimateDependencyImpact(
+  variableCode: string,
+  changePercent: number,
+  regionCode: string,
+): Promise<DependencyImpactReport> {
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/+$/, "")}/api/v1/analytics/dependency-impact`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        variable_code: variableCode,
+        change_percent: changePercent,
+        region_code: regionCode,
+      }),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Impact estimate failed: HTTP ${response.status}`);
+  }
+  return (await response.json()) as DependencyImpactReport;
+}
+
+// --- Scenarios / Alternative Reality Engine (Phase 7) ----------------------
+
+export interface Scenario {
+  id: string;
+  scenario_name: string;
+  description: string | null;
+  geographic_scope: string | null;
+  simulation_duration: number | null;
+  simulation_status: string;
+  created_at: string;
+}
+
+export interface ScenarioIntervention {
+  id: string;
+  target_variable_id: string;
+  target_variable_code: string | null;
+  intervention_type: string;
+  modified_value: number | null;
+  change_percentage: number | null;
+  effective_start: string | null;
+  original_value: number | null;
+}
+
+export interface ScenarioStatus {
+  scenario_id: string;
+  scenario_status: string;
+  latest_run: {
+    run_id: string;
+    status: string;
+    checkpoint_reference: string | null;
+    reproducibility_hash: string | null;
+    error_message: string | null;
+  } | null;
+}
+
+export interface ScenarioResult {
+  id: string;
+  variable_id: string;
+  simulated_value: number;
+  unit: string;
+  quality_status: string;
+  uncertainty_metadata: { year?: number } | null;
+}
+
+export interface ScenarioCompareVariable {
+  variable_code: string;
+  unit: string | null;
+  years: {
+    year: number;
+    baseline: number | null;
+    simulated: number | null;
+    percent_diff: number | null;
+  }[];
+}
+
+export interface ScenarioCompare {
+  variables: ScenarioCompareVariable[];
+  assumptions: string[];
+  warnings: string[];
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${API_BASE_URL.replace(/\/+$/, "")}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed: HTTP ${response.status} (${path})`);
+  }
+  return (await response.json()) as T;
+}
+
+export const listScenarios = (signal?: AbortSignal) =>
+  getJson<Scenario[]>("/api/v1/scenarios", signal);
+
+export const createScenario = (payload: {
+  scenario_name: string;
+  geographic_scope: string;
+  simulation_duration_years: number;
+}) => postJson<Scenario>("/api/v1/scenarios", payload);
+
+export const listInterventions = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<ScenarioIntervention[]>(`/api/v1/scenarios/${scenarioId}/interventions`, signal);
+
+export const addIntervention = (
+  scenarioId: string,
+  payload: {
+    target_variable_id: string;
+    intervention_type: "percent_change" | "set_value";
+    change_percentage?: number;
+    modified_value?: number;
+    effective_start?: string;
+  },
+) => postJson<ScenarioIntervention>(`/api/v1/scenarios/${scenarioId}/interventions`, payload);
+
+export const runScenario = (scenarioId: string) =>
+  postJson<{ scenario_id: string; run_id: string; status: string }>(
+    `/api/v1/scenarios/${scenarioId}/run`,
+    {},
+  );
+
+export const getScenarioStatus = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<ScenarioStatus>(`/api/v1/scenarios/${scenarioId}/status`, signal);
+
+export const getScenarioResults = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<ScenarioResult[]>(`/api/v1/scenarios/${scenarioId}/results`, signal);
+
+export const getScenarioCompare = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<ScenarioCompare>(`/api/v1/scenarios/${scenarioId}/compare`, signal);
+
+// --- Phase 8: timeline / geo / explanation / uncertainty / export ----------
+
+export interface TimelineEvent {
+  year: number;
+  kind: string;
+  variable_code: string | null;
+  description: string;
+}
+
+export interface TimelineResponse {
+  events: TimelineEvent[];
+  variables: {
+    variable_code: string;
+    first_deviation_year: number | null;
+    peak_year: number | null;
+    peak_percent_diff: number | null;
+  }[];
+}
+
+export interface GeoImpact {
+  region_code: string;
+  region_name: string;
+  note: string;
+  impacted_variables: {
+    variable_code: string;
+    name: string;
+    peak_percent_diff: number | null;
+    peak_year: number | null;
+    first_deviation_year: number | null;
+  }[];
+  regions: {
+    region_code: string;
+    region_name: string;
+    region_type: string;
+    is_scenario_region: boolean;
+  }[];
+}
+
+export interface Explanation {
+  summary: string;
+  chains: {
+    path: string[];
+    effect_percent: number;
+    arrival_offset_years: number;
+    explanation: string;
+  }[];
+  assumptions: string[];
+  warnings: string[];
+}
+
+export interface UncertaintyBandPoint {
+  year: number;
+  minimum: number;
+  median: number;
+  maximum: number;
+}
+
+export interface UncertaintyReport {
+  band: UncertaintyBandPoint[];
+  runs: { label: string; value_at_horizon: number | null }[];
+  assumptions: string[];
+  note: string;
+}
+
+export const getScenarioTimeline = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<TimelineResponse>(`/api/v1/scenarios/${scenarioId}/timeline`, signal);
+
+export const getScenarioGeoImpact = (scenarioId: string, signal?: AbortSignal) =>
+  getJson<GeoImpact>(`/api/v1/scenarios/${scenarioId}/geo-impact`, signal);
+
+export const getScenarioExplanation = (
+  scenarioId: string,
+  variableCode: string,
+  signal?: AbortSignal,
+) =>
+  getJson<Explanation>(
+    `/api/v1/scenarios/${scenarioId}/explanation?variable_code=${encodeURIComponent(variableCode)}`,
+    signal,
+  );
+
+export const getScenarioUncertainty = (scenarioId: string, variableCode: string) =>
+  postJson<UncertaintyReport>(`/api/v1/scenarios/${scenarioId}/uncertainty`, {
+    variable_code: variableCode,
+  });
+
+/** Download a scenario export (json/csv) or markdown report as a file. */
+export async function downloadScenarioExport(
+  scenarioId: string,
+  kind: "json" | "csv" | "report",
+): Promise<void> {
+  const path =
+    kind === "report"
+      ? `/api/v1/scenarios/${scenarioId}/report`
+      : `/api/v1/scenarios/${scenarioId}/export?format=${kind}`;
+  const response = await fetch(`${API_BASE_URL.replace(/\/+$/, "")}${path}`, {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Export failed: HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `scenario-${scenarioId}.${kind === "report" ? "md" : kind}`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export const getIndicatorSeries = (
   regionId: string,

@@ -145,6 +145,71 @@ class WorldEntity(Base):
     )
 
 
+class Dependency(Base):
+    """Variable-to-variable dependency (§5.9) — the Phase 6 registry record
+    behind the graph engine. ``parameter_definition`` carries the numeric
+    elasticity used by propagation: {"elasticity": <magnitude>}; the sign
+    comes from influence_direction."""
+
+    __tablename__ = "dependencies"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_variable_id",
+            "target_variable_id",
+            "relationship_type",
+            name="uq_dependencies_triple",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_variable_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("physical_variables.id", ondelete="RESTRICT"), index=True
+    )
+    target_variable_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("physical_variables.id", ondelete="RESTRICT"), index=True
+    )
+    relationship_type: Mapped[str] = mapped_column(String(128), index=True)
+    influence_direction: Mapped[str] = mapped_column(String(32))
+    model_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("simulation_models.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    mathematical_rule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parameter_definition: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    time_delay_years: Mapped[int] = mapped_column(default=0)
+    geographic_scope: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    confidence_level: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evidence_reference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    validation_status: Mapped[str] = mapped_column(
+        String(32), default="assumed_v1", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    source_variable: Mapped["PhysicalVariable"] = relationship(
+        "PhysicalVariable", foreign_keys=[source_variable_id]
+    )
+    target_variable: Mapped["PhysicalVariable"] = relationship(
+        "PhysicalVariable", foreign_keys=[target_variable_id]
+    )
+
+    @property
+    def source_code(self) -> str | None:
+        return self.source_variable.variable_code if self.source_variable else None
+
+    @property
+    def target_code(self) -> str | None:
+        return self.target_variable.variable_code if self.target_variable else None
+
+    @property
+    def elasticity(self) -> float:
+        params = self.parameter_definition or {}
+        try:
+            return float(params.get("elasticity", 1.0))
+        except (TypeError, ValueError):
+            return 1.0
+
+
 class DependencyEdge(Base):
     """Entity-to-entity relationship edge (§5.9). Populated by the
     dependency engine in Phase 6; TASK 02 provides the schema and read API."""

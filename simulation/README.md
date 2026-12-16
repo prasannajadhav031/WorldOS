@@ -1,9 +1,11 @@
 # WORLDOS Simulation Engine
 
-Placeholder package skeleton from TASK 01 (WORLDOS.md §6.3). Domain models
-arrive in Phase 5 (Energy + Economy + Environment vertical slice, §1.8/§6.2),
-the dependency engine in Phase 6, and the alternative-reality orchestrator in
-Phase 7. Nothing here is implemented yet — do not wire UI to it.
+Phase 5 delivered the Energy/Economy/Environment compute models
+(`models/energy`, `models/economy`, `models/environment`); Phase 6 delivered
+the dependency graph engine (`dependencies/engine.py`: traversal with time
+delays and damped feedback); Phase 7 delivered the orchestrator
+(`orchestrator/engine.py`: baseline trajectories → interventions → graph
+propagation → emissions identity), executed by the backend scenario service.
 
 Planned layout: `core/` (clock, state), `orchestrator/` (job coordination,
 checkpoints, reproducibility), `interfaces/` (model input/output contracts),
