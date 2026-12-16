@@ -75,12 +75,49 @@ migration cycle) and the full Docker stack (PostGIS):
   full stack was built and verified (`/world/overview` → 12 layers, 40
   types, 36 variables, 1 region, 0 entities on PostGIS).
 
+## Phase 2 — Backend/Data Foundation (delivered)
+
+Per §6.2 Phase 2 (Postgres/PostGIS/TimescaleDB services and migrations were
+already in place from TASK 01/02):
+
+- **Data-source registry** (§5.8): `data_sources`, `ingestion_jobs`,
+  `data_quality_reports` — CRUD-lite APIs under `/data-sources` (unique
+  provider+dataset → 409), nested job/quality endpoints, and
+  `GET /data-sources/{id}/provenance` (live counts). No datasets are seeded:
+  licensing decisions (§1.8) precede any real ingestion.
+- **Observations** (§5.7): immutable `observations` + one-to-one
+  `observation_metadata` (no PATCH/DELETE by design). Service enforces
+  §5.16 — variable/source/entity/region references must resolve (422), unit
+  falls back to the variable definition and is required, confidence 0..1,
+  status defaults OBSERVED and stays distinct from ESTIMATED/SIMULATED.
+  `GET /variables/{id}/history` now returns real chronological observations.
+- **PostGIS**: `geom GEOMETRY(4326)` columns on regions/entities via
+  migration `473ea1e514b0` (extension, GeoJSON backfill, GiST indexes);
+  GeoJSON writes sync server-side with `ST_GeomFromGeoJSON`;
+  `?bbox=minlon,minlat,maxlon,maxlat` filtering uses `ST_Intersects` on
+  Postgres and a GeoJSON fallback on SQLite. A custom dialect `TypeDecorator`
+  (`app/models/registry.py:GeomType`) avoids GeoAlchemy2's SpatiaLite hooks
+  on SQLite.
+- **TimescaleDB**: migration converts `observations` to a hypertable on
+  `observed_at` inside a guarded DO block — the plain PostGIS image lacks
+  the extension, so on the primary DB it warns and skips; the dedicated
+  TimescaleDB service was probe-verified to create hypertables. Moving
+  observations to a Timescale-backed engine is deferred until ingestion
+  volume exists (documented deviation, single-engine app for now).
+- **Ingestion lifecycle**: completing a job stamps the source's
+  `last_ingested_at` from the recorded run (§5.8).
+
+Verified: 35 backend tests (SQLite), migration upgrade/downgrade cycle, and
+the full Docker stack on PostGIS (source + observation + history +
+provenance + PostGIS bbox round-trip).
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).
-- TASK 02 geometry is GeoJSON in JSON columns, not a PostGIS `geometry`
-  column — spatial types/indexes arrive with the Phase 2 geospatial service.
-- Observations/time-series storage (TimescaleDB hypertables, §5.7) and data
-  sources/licensing (§5.8) are Phase 2/4, not TASK 02.
+- Observations live in the primary (PostGIS) database; the TimescaleDB
+  hypertable conversion is guarded in the migration and activates only
+  against a Timescale-backed database (see Phase 2 section). Actual dataset
+  ingestion pipelines are Phase 4 — registry records exist, no external
+  dataset is ingested or licensed yet (§1.8).
 - No datasets are selected/licensed yet (§1.8) — Phases 4–5 are blocked on
   that decision, not on code.

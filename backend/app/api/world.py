@@ -58,11 +58,20 @@ def list_regions(
     region_type: str | None = None,
     parent_region_id: uuid.UUID | None = None,
     country_code: str | None = None,
+    bbox: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[GeographicRegionOut]:
+    parsed_bbox = None
+    if bbox is not None:
+        try:
+            parsed_bbox = registry_repo.parse_bbox(bbox)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return [
         GeographicRegionOut.model_validate(r)
-        for r in registry_repo.list_regions(db, region_type, parent_region_id, country_code)
+        for r in registry_repo.list_regions(
+            db, region_type, parent_region_id, country_code, parsed_bbox
+        )
     ]
 
 

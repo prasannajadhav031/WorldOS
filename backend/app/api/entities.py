@@ -32,14 +32,21 @@ def list_entities(
     country_code: str | None = None,
     data_status: DataStatus | None = None,
     q: str | None = None,
+    bbox: str | None = None,
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[WorldEntityOut]:
+    parsed_bbox = None
+    if bbox is not None:
+        try:
+            parsed_bbox = registry_repo.parse_bbox(bbox)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return [
         WorldEntityOut.model_validate(e)
         for e in registry_repo.list_entities(
-            db, entity_type_id, country_code, data_status, q, limit, offset
+            db, entity_type_id, country_code, data_status, q, parsed_bbox, limit, offset
         )
     ]
 

@@ -9,9 +9,10 @@ implementation plan, master agent instructions) lives in
 [`WORLDOS.md`](./WORLDOS.md). Agent guidance is in [`AGENTS.md`](./AGENTS.md);
 the TASK 01 foundation record is in [`docs/architecture.md`](./docs/architecture.md).
 
-**Status:** TASK 01 + TASK 02 complete (foundation; world ontology & entity
-registry APIs). Next: Phase 2 — data-source registry, observations/provenance,
-PostGIS geospatial service. Implemented incrementally per `WORLDOS.md`
+**Status:** TASK 01 + TASK 02 + Phase 2 complete (foundation; ontology &
+entity registry; data-source registry, observations/provenance, PostGIS
+geospatial columns). Next: Phase 3 — frontend foundation. Implemented
+incrementally per `WORLDOS.md`
 §6.2/§7.5 — most systems do not exist yet and nothing is presented as
 fabricated data.
 

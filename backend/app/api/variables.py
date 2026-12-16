@@ -1,17 +1,20 @@
 """Physical variable endpoints (WORLDOS.md §2.6).
 
-History: observations are ingested in Phase 2/4 (§6.2) and no dataset is
-approved yet (§1.8), so history truthfully returns an empty list for a known
-variable until ingestion exists — it never fabricates values (§3.6).
+History returns real observations recorded through the Phase 2 observation
+API in chronological order; a variable with no observations returns an
+honest empty list — values are never fabricated (§3.6).
 """
 
 import uuid
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.repositories import data as data_repo
 from app.repositories import ontology as ontology_repo
+from app.schemas.data import ObservationOut
 from app.schemas.ontology import PhysicalVariableOut
 
 router = APIRouter(tags=["variables"])
@@ -49,9 +52,26 @@ def get_variable_metadata(
     return PhysicalVariableOut.model_validate(_get_variable_or_404(db, variable_id))
 
 
-@router.get("/variables/{variable_id}/history")
+@router.get("/variables/{variable_id}/history", response_model=list[ObservationOut])
 def get_variable_history(
-    variable_id: uuid.UUID, db: Session = Depends(get_db)
-) -> list[dict]:
+    variable_id: uuid.UUID,
+    entity_id: uuid.UUID | None = None,
+    region_id: uuid.UUID | None = None,
+    observed_from: datetime | None = None,
+    observed_to: datetime | None = None,
+    limit: int = Query(default=100, ge=1, le=1000),
+    db: Session = Depends(get_db),
+) -> list[ObservationOut]:
     _get_variable_or_404(db, variable_id)
-    return []
+    return [
+        ObservationOut.model_validate(o)
+        for o in data_repo.list_observations(
+            db,
+            variable_id=variable_id,
+            entity_id=entity_id,
+            region_id=region_id,
+            observed_from=observed_from,
+            observed_to=observed_to,
+            limit=limit,
+        )
+    ]

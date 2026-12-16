@@ -13,13 +13,43 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from geoalchemy2 import Geometry
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 from app.db.base import Base
 from app.models.enums import DataStatus, OperationalStatus
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
+class GeomType(TypeDecorator):
+    """PostGIS GEOMETRY (SRID 4326) on PostgreSQL; plain JSON on SQLite.
+
+    A dialect-aware decorator instead of geoalchemy2's Geometry type, whose
+    DDL hooks require SpatiaLite functions even on SQLite — the test suite
+    must run without PostGIS/SpatiaLite (§5.15 sequencing). The column value
+    is written server-side on PostgreSQL (see registry_service docstring).
+    """
+
+    impl = JSON
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(
+                Geometry("GEOMETRY", srid=4326, spatial_index=False)
+            )
+        return dialect.type_descriptor(JSON())
+
+    # Values are never bound/loaded through the ORM for this column: geom is
+    # written server-side via ST_GeomFromGeoJSON (registry_service) and is not
+    # exposed in API schemas, so pass DB values through untouched. (Delegating
+    # to the dialect impl's processors recurses back into this decorator.)
+    def process_bind_param(self, value, dialect):
+        return value
+
+    def process_result_value(self, value, dialect):
+        return value
 
 
 def _utcnow() -> datetime:
@@ -29,8 +59,9 @@ def _utcnow() -> datetime:
 class GeographicRegion(Base):
     """Multi-resolution geography container (§5.6).
 
-    ``geometry`` is GeoJSON in TASK 02; the PostGIS geometry column arrives
-    with the geospatial service in Phase 2 (§5.15).
+    ``geometry`` holds the GeoJSON payload; ``geom`` is the PostGIS GEOMETRY
+    column (Phase 2, §5.15) populated from it on PostgreSQL and used for
+    spatial-filter queries.
     """
 
     __tablename__ = "geographic_regions"
@@ -44,6 +75,7 @@ class GeographicRegion(Base):
     )
     country_code: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
     geometry: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    geom: Mapped[object | None] = mapped_column(GeomType, nullable=True)
     area: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
@@ -67,6 +99,7 @@ class WorldEntity(Base):
     country_code: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
     administrative_region: Mapped[str | None] = mapped_column(String(255), nullable=True)
     geometry: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    geom: Mapped[object | None] = mapped_column(GeomType, nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     operational_status: Mapped[str] = mapped_column(
