@@ -10,6 +10,7 @@ import {
   getRegionalIndicators,
   listRegions,
 } from "@/lib/api";
+import { useShellStore } from "@/stores/shell-store";
 
 const STATUS_CLASSES: Record<string, string> = {
   OBSERVED: "border-world-green text-world-green",
@@ -25,8 +26,21 @@ const STATUS_CLASSES: Record<string, string> = {
  * and the dataset catalogue. Empty states are explicit — an indicator with
  * no observations yet is explained, never filled with a placeholder number.
  */
+const INDICATOR_EXPLAINERS: Record<string, string> = {
+  population_count: "How many people live here, in total.",
+  gdp_billion_usd: "Size of the economy, in billions of US dollars per year.",
+  inflation_percent: "How fast consumer prices are rising each year, in percent.",
+  unemployment_percent: "Share of the labour force without work, in percent.",
+  forest_cover_percent: "Share of land covered by forest, in percent.",
+  pm25_concentration_ug_m3: "Fine-particle air pollution people breathe, in micrograms per cubic metre.",
+  urban_population_percent: "Share of people living in urban areas, in percent.",
+  population_density_per_km2: "People per square kilometre of land.",
+  electricity_generation_gwh: "Electricity generated, in gigawatt-hours (billion kWh).",
+};
+
 export function WorldIntelligence() {
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const selectedRegionCode = useShellStore((state) => state.selectedRegionCode);
+  const setSelectedRegionCode = useShellStore((state) => state.setSelectedRegionCode);
   const [selectedVariableId, setSelectedVariableId] = useState<string | null>(null);
 
   const regionsQuery = useQuery({
@@ -35,11 +49,12 @@ export function WorldIntelligence() {
     retry: false,
   });
 
-  // Derived defaults (India preferred) — no effect-driven state syncing.
+  // Shared region selection (store): Explorer/inspector stay in sync.
   const preferredRegion =
+    regionsQuery.data?.find((region) => region.region_code === selectedRegionCode) ??
     regionsQuery.data?.find((region) => region.region_code === "IN") ??
     regionsQuery.data?.[0];
-  const effectiveRegionId = selectedRegionId ?? preferredRegion?.id ?? null;
+  const effectiveRegionId = preferredRegion?.id ?? null;
 
   const indicatorsQuery = useQuery({
     queryKey: ["regional-indicators", effectiveRegionId],
@@ -71,7 +86,7 @@ export function WorldIntelligence() {
     <div className="space-y-6 overflow-y-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">World Intelligence</h1>
+          <h1 className="text-xl font-semibold">Understand the World</h1>
           <p className="mt-1 max-w-prose text-sm text-text-secondary">
             Latest sourced indicators with unit, date, status, and provider.
             ESTIMATED means a compiled estimate from the named source — never
@@ -84,16 +99,16 @@ export function WorldIntelligence() {
           </label>
           <select
             id="intelligence-region"
-            value={effectiveRegionId ?? ""}
+            value={preferredRegion?.region_code ?? ""}
             onChange={(event) => {
-              setSelectedRegionId(event.target.value);
+              setSelectedRegionCode(event.target.value);
               setSelectedVariableId(null);
             }}
             className="mt-1 rounded border border-border bg-panel px-2 py-1.5 text-sm text-text-primary focus:border-scientific-blue focus:outline-none"
           >
             {regionsQuery.isPending && <option value="">Loading regions…</option>}
             {regionsQuery.data?.map((region) => (
-              <option key={region.id} value={region.id}>
+              <option key={region.id} value={region.region_code}>
                 {region.region_name} ({region.region_code})
               </option>
             ))}
@@ -139,6 +154,11 @@ export function WorldIntelligence() {
               <span className="block text-xs tracking-wide text-text-secondary">
                 {indicator.name}
               </span>
+              {INDICATOR_EXPLAINERS[indicator.variable_code] && (
+                <span className="mt-0.5 block text-[11px] leading-snug text-text-secondary">
+                  {INDICATOR_EXPLAINERS[indicator.variable_code]}
+                </span>
+              )}
               <span className="mt-1 block font-mono text-xl text-text-primary">
                 {formatValue(indicator.value)}{" "}
                 <span className="text-sm text-text-secondary">{indicator.unit}</span>

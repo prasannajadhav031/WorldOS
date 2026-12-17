@@ -1,26 +1,124 @@
 @import "tailwindcss";
 
-/* WORLDOS.md §4.3 design palette + §4.4 typography (Tailwind v4 theme tokens). */
+/*
+ * WORLDOS premium design system (frontend redesign).
+ * Palette direction: deep-space cinematic dark with restrained cyan/blue
+ * accents, mapped onto the existing token names so every screen inherits
+ * the new look without component churn:
+ *   deep-space  #050A12  primary background
+ *   midnight    #0A1220  secondary background (chrome/sidebar)
+ *   panel       #111D2D  elevated surface (cards)
+ *   elevated    #182A42  hover/raised surface (derived one step lighter)
+ *   scientific-blue #398BFF · cyan-accent #54C8FF
+ * Status colours (green/amber/red) are retained from §4.3 for data labels.
+ * Glass surfaces use --color-glass (rgba(17,29,45,0.78)) + backdrop blur.
+ */
 @theme inline {
-  --color-deep-space: #080d16;
-  --color-midnight: #101a2b;
-  --color-panel: #162235;
-  --color-elevated: #1d2c40;
-  --color-scientific-blue: #4c9aff;
-  --color-cyan-accent: #38d9e6;
+  --color-deep-space: #050a12;
+  --color-midnight: #0a1220;
+  --color-panel: #111d2d;
+  --color-elevated: #182a42;
+  --color-glass: rgba(17, 29, 45, 0.78);
+  --color-scientific-blue: #398bff;
+  --color-cyan-accent: #54c8ff;
   --color-world-green: #48c78e;
   --color-warning: #e9b44c;
   --color-critical: #e76f72;
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #98a9bc;
-  --color-border: #29394d;
+  --color-text-primary: #f4f7fb;
+  --color-text-secondary: #94a8be;
+  --color-border: rgba(160, 190, 220, 0.13);
 
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
-  background: #080d16;
-  color: #f1f5f9;
+  background: #050a12;
+  color: #f4f7fb;
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: rgba(84, 200, 255, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #54c8ff;
+  outline-offset: 2px;
+}
+
+/* Translucent glass surface for floating chrome (top bar, toolbars, panels). */
+.glass {
+  background: rgba(17, 29, 45, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(160, 190, 220, 0.13);
+}
+
+/* Page-enter motion: applied to the section container keyed by nav section. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: fade-up 0.35s ease both;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.pulse-soft {
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+
+/* Slim, unobtrusive scrollbars for workspace panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160, 190, 220, 0.3) transparent;
+}
+
+/* MapLibre chrome themed to the design system (attribution stays visible). */
+.worldos-map .maplibregl-ctrl-attrib {
+  background: rgba(5, 10, 18, 0.72);
+  color: #94a8be;
+  font-size: 10px;
+}
+.worldos-map .maplibregl-ctrl-attrib a {
+  color: #b9cbdd;
+}
+.worldos-map .maplibregl-ctrl-group {
+  background: rgba(17, 29, 45, 0.85);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.worldos-map .maplibregl-ctrl-group button {
+  background: transparent;
+}
+.worldos-map .maplibregl-ctrl-group button span {
+  filter: invert(0.85) hue-rotate(180deg);
+}
+
+/* Respect reduced-motion preferences everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

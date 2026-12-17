@@ -35,17 +35,18 @@ export function Dashboard() {
 
   const openLayer = (layerId: string) => {
     setSelectedLayerId(layerId);
-    setActiveSection("World Explorer");
+    setActiveSection("Explore Earth");
   };
 
   return (
     <div className="space-y-6 overflow-y-auto">
       <div>
-        <h1 className="text-xl font-semibold">World Overview</h1>
+        <h1 className="text-xl font-semibold">World Home</h1>
         <p className="mt-1 max-w-prose text-sm text-text-secondary">
-          Live registry state from the backend. These are counts of registered
-          ontology and entities — not world statistics; sourced world
-          indicators arrive with datasets in Phase 4.
+          Earth at a glance: how many systems, places, and measures WORLDOS
+          tracks so far. These counts describe the registry itself — for the
+          world&apos;s actual numbers (GDP, population, energy…), open
+          Understand the World.
         </p>
       </div>
 
@@ -57,11 +58,11 @@ export function Dashboard() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard label="World layers" value={overviewQuery.data?.layers} pending={overviewQuery.isPending} />
-        <StatCard label="Entity types" value={overviewQuery.data?.entity_types} pending={overviewQuery.isPending} />
-        <StatCard label="Variables" value={overviewQuery.data?.variables} pending={overviewQuery.isPending} />
-        <StatCard label="Geographic regions" value={overviewQuery.data?.geographic_regions} pending={overviewQuery.isPending} />
-        <StatCard label="Registered entities" value={overviewQuery.data?.world_entities} pending={overviewQuery.isPending} />
+        <StatCard label="Systems of the world" value={overviewQuery.data?.layers} pending={overviewQuery.isPending} />
+        <StatCard label="Kinds of objects" value={overviewQuery.data?.entity_types} pending={overviewQuery.isPending} />
+        <StatCard label="Measures tracked" value={overviewQuery.data?.variables} pending={overviewQuery.isPending} />
+        <StatCard label="Places" value={overviewQuery.data?.geographic_regions} pending={overviewQuery.isPending} />
+        <StatCard label="Registered objects" value={overviewQuery.data?.world_entities} pending={overviewQuery.isPending} />
       </div>
 
       <section>

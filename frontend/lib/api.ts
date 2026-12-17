@@ -205,6 +205,7 @@ export interface GeographicRegion {
   region_type: string;
   country_code: string | null;
   parent_region_id: string | null;
+  geometry?: GeoJsonGeometry | null;
 }
 
 export interface Indicator {

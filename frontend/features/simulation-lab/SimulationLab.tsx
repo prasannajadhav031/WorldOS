@@ -64,7 +64,7 @@ export function SimulationLab() {
   return (
     <div className="space-y-6 overflow-y-auto">
       <div>
-        <h1 className="text-xl font-semibold">Simulation Lab</h1>
+        <h1 className="text-xl font-semibold">Simulation Studio</h1>
         <p className="mt-1 max-w-prose text-sm text-text-secondary">
           Registered domain models (Phase 5) and their historical backtest
           validation against ingested observations. Scenario-based

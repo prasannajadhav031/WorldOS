@@ -83,7 +83,7 @@ export function TimelineView() {
       )}
       {scenariosQuery.isSuccess && completedScenarios.length === 0 && (
         <p className="rounded-md border border-border bg-panel p-4 text-sm text-text-secondary">
-          No completed scenario runs yet. Run a scenario in the Simulation Lab
+          No completed scenario runs yet. Run a scenario in the Simulation Studio
           first — its impact timeline will appear here.
         </p>
       )}

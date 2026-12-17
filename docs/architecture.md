@@ -380,6 +380,48 @@ honest ones: no authentication/RBAC/rate-limiting (security report FAIL),
 uncalibrated v1 parameters, single-region scenario execution, and the
 deferred datasets above.
 
+## Frontend redesign (post-Phase 10, no backend changes)
+
+A complete UI redesign preserving every API integration and capability:
+
+- **Design system**: new palette (`#050A12` base, `#0A1220` chrome,
+  `#111D2D` panels, `#54C8FF/#398BFF` accents, `rgba(160,190,220,0.13)`
+  borders, glass surfaces) mapped onto the existing Tailwind token names in
+  `frontend/app/globals.css` — all screens restyled with zero component
+  token churn; status colours retained. Page-enter motion, slim scrollbars,
+  visible `:focus-visible` rings, and a global `prefers-reduced-motion`
+  kill-switch were added.
+- **Navigation mapping**: Overview→World Home, World Explorer→Explore
+  Earth, World Intelligence→Understand the World, Systems→World Systems,
+  Simulation Lab+Scenarios→Simulation Studio, Timeline→World Timeline,
+  Research→Research & Reliability. Collapsible desktop sidebar (icons +
+  descriptions), horizontal strip on mobile, glass top bar with global
+  search and a **functional current-world selector** (baseline vs completed
+  scenarios from the API).
+- **Inspector**: contextual — entity detail when selected, otherwise a
+  country panel for the shared selected region (top indicators with
+  status/source) + navigation suggestions. Region selection now lives in
+  the zustand store and stays in sync across Explorer, Intelligence, and
+  the inspector.
+- **Earth experience**: lazy-loaded (`next/dynamic`, ssr off) MapLibre
+  globe with sky/background treatment, attribution preserved, idle
+  auto-rotation (paused on interaction, disabled under reduced motion),
+  region fly-to (geometry point or seeded-country viewpoints), and a
+  floating bottom toolbar (zoom ±, global view, layer select, marker
+  visibility) wired to the live map instance. Cesium remains deferred
+  (no demonstrated need; MapLibre clustering satisfies §4.6 LOD).
+- **Screens**: plain-language headings/copy throughout; Systems gained
+  per-layer glyphs + descriptions; Intelligence gained per-indicator
+  explainers; Simulation Studio gained a guided 3-step scenario flow
+  (create → intervene → run & compare) with running-state pulse.
+  Settings remains the only placeholder screen.
+- Verified: frontend tests/typecheck/lint/build, backend 81 + simulation
+  29 tests (unchanged code), Docker frontend rebuilt and smoked
+  (200 with new nav labels). Not verified in a real browser: WebGL
+  interaction details and device emulation (no browser harness in this
+  environment) — responsive behaviour is implemented via Tailwind
+  breakpoints and reduced-motion CSS, exercised only at build/smoke level.
+
 ## Known limitations (honest status)
 - Frontend↔backend connectivity is verified at the API/config/unit level and
   by the in-browser health panel; no browser-driven E2E run yet (Phase 9).

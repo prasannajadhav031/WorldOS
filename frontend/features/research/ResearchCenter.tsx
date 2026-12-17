@@ -87,7 +87,7 @@ export function ResearchCenter() {
   return (
     <div className="space-y-6 overflow-y-auto">
       <div>
-        <h1 className="text-xl font-semibold">Research Center</h1>
+        <h1 className="text-xl font-semibold">Research &amp; Reliability</h1>
         <p className="mt-1 max-w-prose text-sm text-text-secondary">
           Model performance, holdout backtests, calibration, sensitivity and
           reproducibility checks, plus reliability reports. Fit metrics are

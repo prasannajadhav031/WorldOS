@@ -11,6 +11,22 @@ import { useShellStore } from "@/stores/shell-store";
  * registered entity types and core variables, all live from the backend
  * ontology (Phase 1/TASK 02). Counts are computed from registry responses.
  */
+/** Plain-language layer descriptions + simple glyphs (by layer number). */
+const LAYER_META: Record<string, { description: string; glyph: string }> = {
+  "01": { description: "Satellites and everything in orbit above Earth.", glyph: "◉" },
+  "02": { description: "The air around us — temperature, pressure, and pollution.", glyph: "◎" },
+  "03": { description: "Oceans, rivers, lakes, and groundwater.", glyph: "≈" },
+  "04": { description: "Land, rocks, minerals, and natural resources.", glyph: "▲" },
+  "05": { description: "Forests, wildlife, and living ecosystems.", glyph: "❧" },
+  "06": { description: "People: population, cities, and society.", glyph: "●" },
+  "07": { description: "Buildings, roads, bridges, and city infrastructure.", glyph: "▦" },
+  "08": { description: "Devices, networks, and the digital layer.", glyph: "▤" },
+  "09": { description: "How electricity is made, moved, and priced.", glyph: "ϟ" },
+  "10": { description: "Factories, ports, and supply chains.", glyph: "⚙" },
+  "11": { description: "Money, markets, jobs, and prices.", glyph: "$" },
+  "12": { description: "Governments, laws, and global politics.", glyph: "⚖" },
+};
+
 export function SystemsBrowser() {
   const selectedLayerId = useShellStore((state) => state.selectedLayerId);
   const setSelectedLayerId = useShellStore((state) => state.setSelectedLayerId);
@@ -49,8 +65,16 @@ export function SystemsBrowser() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 gap-4">
-      <nav aria-label="World layers" className="w-72 shrink-0 overflow-y-auto">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div>
+        <h1 className="text-xl font-semibold">World Systems</h1>
+        <p className="mt-0.5 max-w-prose text-sm text-text-secondary">
+          Twelve interconnected systems make up the planet. Open one to see
+          what it contains, what we measure, and how it connects to the rest.
+        </p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+      <nav aria-label="World layers" className="w-full shrink-0 overflow-y-auto lg:w-72">
         {layersQuery.isPending && <p className="text-sm text-warning">Loading layers…</p>}
         {layersQuery.isError && (
           <p className="text-sm text-critical">Could not load layers: {layersQuery.error.message}</p>
@@ -68,10 +92,20 @@ export function SystemsBrowser() {
                       : "border-border bg-panel hover:bg-elevated/60"
                   }`}
                 >
-                  <span className="block font-mono text-xs text-text-secondary">
-                    {layer.layer_code}
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-elevated text-base text-cyan-accent"
+                    >
+                      {LAYER_META[layer.layer_code.slice(0, 2)]?.glyph ?? "•"}
+                    </span>
+                    <span>
+                      <span className="block text-sm text-text-primary">{layer.layer_name}</span>
+                      <span className="block text-[11px] leading-snug text-text-secondary">
+                        {LAYER_META[layer.layer_code.slice(0, 2)]?.description}
+                      </span>
+                    </span>
                   </span>
-                  <span className="block text-sm text-text-primary">{layer.layer_name}</span>
                 </button>
               </li>
             ))}
@@ -88,9 +122,10 @@ export function SystemsBrowser() {
           <div className="space-y-4">
             <div>
               <h2 className="text-lg font-semibold">{detailQuery.data.layer_name}</h2>
-              {detailQuery.data.description && (
-                <p className="mt-1 text-sm text-text-secondary">{detailQuery.data.description}</p>
-              )}
+              <p className="mt-1 text-sm text-text-secondary">
+                {detailQuery.data.description ??
+                  LAYER_META[detailQuery.data.layer_code.slice(0, 2)]?.description}
+              </p>
               <p className="mt-1 font-mono text-xs text-text-secondary">
                 {detailQuery.data.entity_types.length} entity types ·{" "}
                 {detailQuery.data.variables.length} core variables ·{" "}
@@ -165,6 +200,7 @@ export function SystemsBrowser() {
             </section>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

@@ -182,16 +182,16 @@ export function ScenariosPanel() {
     <section className="rounded-md border border-border bg-panel p-4">
       <h2 className="text-base font-semibold">Alternative-reality scenarios</h2>
       <p className="mt-1 max-w-prose text-sm text-text-secondary">
-        Create an isolated scenario over the India baseline, add interventions
-        (percent change or set value), and execute. Runs are asynchronous,
-        checkpointed, and labelled SIMULATED; baseline observations are never
-        modified.
+        What would happen if electricity taxes decreased by 20%? Create a
+        world, add that change, run it, and compare against the real baseline.
+        Runs are asynchronous, checkpointed, and labelled SIMULATED; baseline
+        observations are never modified.
       </p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-4">
           <div>
-            <h3 className="text-xs font-semibold tracking-wide text-text-secondary">Scenarios</h3>
+            <h3 className="text-xs font-semibold tracking-wide text-text-secondary">Step 1 — Your alternative worlds</h3>
             {scenariosQuery.isPending && <p className="mt-1 text-xs text-warning">Loading…</p>}
             {scenariosQuery.isError && (
               <p className="mt-1 text-xs text-critical">{scenariosQuery.error.message}</p>
@@ -230,7 +230,7 @@ export function ScenariosPanel() {
             }}
             className="space-y-2"
           >
-            <h3 className="text-xs font-semibold tracking-wide text-text-secondary">New scenario</h3>
+            <h3 className="text-xs font-semibold tracking-wide text-text-secondary">Create a world</h3>
             <input
               aria-label="Scenario name"
               value={name}
@@ -272,7 +272,7 @@ export function ScenariosPanel() {
             <>
               <div>
                 <h3 className="text-xs font-semibold tracking-wide text-text-secondary">
-                  Interventions
+                  Step 2 — Add a what-if change
                 </h3>
                 {interventionsQuery.data?.length === 0 && (
                   <p className="mt-1 text-xs text-text-secondary">
@@ -361,6 +361,9 @@ export function ScenariosPanel() {
               </div>
 
               <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold tracking-wide text-text-secondary">
+                  Step 3 — Run &amp; compare
+                </span>
                 <button
                   type="button"
                   onClick={() => runMutation.mutate()}
@@ -373,7 +376,14 @@ export function ScenariosPanel() {
                 >
                   {runMutation.isPending ? "Queuing…" : "Run scenario"}
                 </button>
-                <p className="font-mono text-xs text-text-secondary">
+                <p
+                  className={`font-mono text-xs ${
+                    statusQuery.data?.latest_run?.status === "running" ||
+                    statusQuery.data?.latest_run?.status === "queued"
+                      ? "pulse-soft text-cyan-accent"
+                      : "text-text-secondary"
+                  }`}
+                >
                   Status: {statusQuery.data?.scenario_status ?? "…"}
                   {statusQuery.data?.latest_run?.checkpoint_reference
                     ? ` · checkpoint ${statusQuery.data.latest_run.checkpoint_reference}`
